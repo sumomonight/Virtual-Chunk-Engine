@@ -55,9 +55,6 @@ public class ModItems {
         }
     }
 
-    public static final RegistryObject<Item> BLANK_JOB_CARD = ITEMS.register("blank_job_card",
-            () -> new BlankJobCardItem(new Item.Properties()));
-
     public static final RegistryObject<Item> JOB_CARD = ITEMS.register("job_card",
             () -> new JobCardBaseItem(new Item.Properties()));
 
