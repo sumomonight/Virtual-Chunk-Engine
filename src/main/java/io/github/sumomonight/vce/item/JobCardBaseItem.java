@@ -36,6 +36,23 @@ public class JobCardBaseItem extends Item {
         tag.putInt(TAG_CENTER_Z, centerZ);
     }
 
+    public static void clearSeed(ItemStack stack) {
+        CompoundTag tag = stack.getTag();
+        if (tag != null) {
+            tag.remove(TAG_HAS_SEED);
+            tag.remove(TAG_SEED);
+        }
+    }
+
+    public static void clearCenter(ItemStack stack) {
+        CompoundTag tag = stack.getTag();
+        if (tag != null) {
+            tag.remove(TAG_HAS_CENTER);
+            tag.remove(TAG_CENTER_X);
+            tag.remove(TAG_CENTER_Z);
+        }
+    }
+
     public static boolean hasSeed(ItemStack stack) {
         CompoundTag tag = stack.getTag();
         return tag != null && tag.getBoolean(TAG_HAS_SEED);

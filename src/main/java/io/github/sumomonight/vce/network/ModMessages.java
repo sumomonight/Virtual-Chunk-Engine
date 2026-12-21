@@ -23,5 +23,15 @@ public class ModMessages {
                 .decoder(SetSimConfigPacket::decode)
                 .consumerMainThread(SetSimConfigPacket::handle)
                 .add();
+
+        INSTANCE.messageBuilder(WriteJobCardPacket.class, packetId++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(WriteJobCardPacket::encode)
+                .decoder(WriteJobCardPacket::decode)
+                .consumerMainThread(WriteJobCardPacket::handle)
+                .add();
+    }
+
+    public static void sendToServer(Object message) {
+        INSTANCE.sendToServer(message);
     }
 }
