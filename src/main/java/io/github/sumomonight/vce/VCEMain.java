@@ -1,0 +1,36 @@
+package io.github.sumomonight.vce;
+
+import io.github.sumomonight.vce.block.ModBlocks;
+import io.github.sumomonight.vce.block.entity.ModBlockEntities;
+import io.github.sumomonight.vce.client.screen.TestSimulatorScreen;
+import io.github.sumomonight.vce.item.ModItems;
+import io.github.sumomonight.vce.menu.ModMenuTypes;
+import io.github.sumomonight.vce.network.ModMessages;
+import net.minecraft.client.gui.screens.MenuScreens;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+
+
+@Mod(VCEMain.MOD_ID)
+public class VCEMain {
+    public static final String MOD_ID = "virtual_chunk_engine";
+
+    public VCEMain(FMLJavaModLoadingContext context) {
+        IEventBus bus = context.getModEventBus();
+        bus.addListener(this::clientSetup);
+
+        ModItems.register(bus);
+        ModBlocks.register(bus);
+        ModBlockEntities.register(bus);
+        ModMenuTypes.register(bus);
+        ModMessages.register();
+    }
+
+    public void clientSetup(final FMLClientSetupEvent event) {
+        event.enqueueWork(() ->
+                MenuScreens.register(ModMenuTypes.TEST_SIMULATOR_MENU.get(), TestSimulatorScreen::new)
+        );
+    }
+}

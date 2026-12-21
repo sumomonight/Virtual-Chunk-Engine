@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "virtual_chunk_engine:item/storage",
+    "layer1": "virtual_chunk_engine:item/tier/14"
+  }
+}
