@@ -3,12 +3,14 @@ package io.github.sumomonight.vce;
 import io.github.sumomonight.vce.block.ModBlocks;
 import io.github.sumomonight.vce.block.entity.ModBlockEntities;
 import io.github.sumomonight.vce.client.screen.TestSimulatorScreen;
+import io.github.sumomonight.vce.creativetab.ModTabs;
 import io.github.sumomonight.vce.item.ModItems;
 import io.github.sumomonight.vce.menu.ModMenuTypes;
 import io.github.sumomonight.vce.network.ModMessages;
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.config.ModConfig;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 
@@ -21,9 +23,12 @@ public class VCEMain {
         IEventBus bus = context.getModEventBus();
         bus.addListener(this::clientSetup);
 
+        context.registerConfig(ModConfig.Type.COMMON, VCEConfig.SPEC);
+
         ModItems.register(bus);
         ModBlocks.register(bus);
         ModBlockEntities.register(bus);
+        ModTabs.register(bus);
         ModMenuTypes.register(bus);
         ModMessages.register();
     }
