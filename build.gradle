@@ -194,7 +194,7 @@ tasks.withType(JavaCompile).configureEach {
 
 // Git commit & push 用タスク
 // 使い方: ./gradlew gitPush -Pmsg="コミットメッセージ"
-tasks.register('gitPush') {
+tasks.register('gitCommitAndPush') {
     group = 'git'
     description = 'Stage all changes, commit, and push to origin main'
 
