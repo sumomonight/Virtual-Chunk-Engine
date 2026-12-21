@@ -191,3 +191,31 @@ publishing {
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
+
+// Git commit & push 用タスク
+// 使い方: ./gradlew gitPush -Pmsg="コミットメッセージ"
+tasks.register('gitPush') {
+    group = 'git'
+    description = 'Stage all changes, commit, and push to origin main'
+
+    doLast {
+        def commitMsg = project.hasProperty('msg') ? project.property('msg').toString() : "update: ${new Date().format('yyyy-MM-dd HH:mm:ss')}"
+
+        exec {
+            commandLine 'git', 'add', '.'
+        }
+        // 変更がある場合のみコミットする
+        def commitResult = exec {
+            commandLine 'git', 'commit', '-m', commitMsg
+            ignoreExitValue = true
+        }
+        if (commitResult.exitValue == 0) {
+            exec {
+                commandLine 'git', 'push', 'origin', 'main'
+            }
+            println "Pushed to GitHub with message: ${commitMsg}"
+        } else {
+            println "No changes to commit."
+        }
+    }
+}
