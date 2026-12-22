@@ -7,7 +7,10 @@ import io.github.sumomonight.vce.creativetab.ModTabs;
 import io.github.sumomonight.vce.item.ModItems;
 import io.github.sumomonight.vce.menu.ModMenuTypes;
 import io.github.sumomonight.vce.network.ModMessages;
+import io.github.sumomonight.vce.simulation.WorldSimulationPool;
 import net.minecraft.client.gui.screens.MenuScreens;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.server.ServerStoppingEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.config.ModConfig;
@@ -24,6 +27,7 @@ public class VCEMain {
         bus.addListener(this::clientSetup);
 
         context.registerConfig(ModConfig.Type.COMMON, VCEConfig.SPEC);
+        MinecraftForge.EVENT_BUS.addListener(this::onServerStopping);
 
         ModItems.register(bus);
         ModBlocks.register(bus);
@@ -37,5 +41,9 @@ public class VCEMain {
         event.enqueueWork(() ->
                 MenuScreens.register(ModMenuTypes.TEST_SIMULATOR_MENU.get(), TestSimulatorScreen::new)
         );
+    }
+
+    private void onServerStopping(final ServerStoppingEvent event) {
+        WorldSimulationPool.shutdown(event.getServer());
     }
 }

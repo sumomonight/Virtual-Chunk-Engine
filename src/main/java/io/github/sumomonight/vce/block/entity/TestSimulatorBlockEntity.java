@@ -1,6 +1,7 @@
 package io.github.sumomonight.vce.block.entity;
 
 import com.mojang.logging.LogUtils;
+import io.github.sumomonight.vce.VCEConfig;
 import io.github.sumomonight.vce.energy.LongEnergyStorage;
 import io.github.sumomonight.vce.item.CpuPartItem;
 import io.github.sumomonight.vce.item.GpuPartItem;
@@ -8,6 +9,7 @@ import io.github.sumomonight.vce.item.ModItems;
 import io.github.sumomonight.vce.item.RamPartItem;
 import io.github.sumomonight.vce.item.StoragePartItem;
 import io.github.sumomonight.vce.menu.TestSimulatorMenu;
+import io.github.sumomonight.vce.simulation.WorldSimulationPool;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
@@ -60,11 +62,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentLinkedQueue;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 
@@ -82,9 +80,6 @@ public class TestSimulatorBlockEntity extends BlockEntity implements MenuProvide
     /** 各パーツの最大搭載数(adjustCount の上限。CPU/RAMの「フル構成」の基準にもなる) */
     private static final int MAX_PART_COUNT = 8;
 
-    /** 並列スレッド数の安全上限(実際は 実コア数 x CPUパーツ比率) */
-    private static final int MAX_THREADS = 256;
-
     /** 区画(タイル)の一辺のチャンク数の候補。大きいほどオーバーヘッドが小さいが、並列数・メモリに不利 */
     private static final int[] TILE_CANDIDATES = {16, 12, 8, 6, 4, 3, 2};
 
@@ -94,9 +89,6 @@ public class TestSimulatorBlockEntity extends BlockEntity implements MenuProvide
      * 実測してズレていたらここを調整する。
      */
     private static final long BYTES_PER_CHUNK = 400_000L;
-
-    /** 空きヒープのうち、RAMパーツがフル構成のときにシミュレーションが使ってよい割合 */
-    private static final double HEAP_FRACTION = 0.6;
 
     /**
      * 集計から除外する「通常は手に入らない」バニラブロックのID(minecraft: の path)。
@@ -369,29 +361,34 @@ public class TestSimulatorBlockEntity extends BlockEntity implements MenuProvide
 
     /**
      * 実行計画。
-     * @param tileSize 区画の一辺のチャンク数
-     * @param threads  並列スレッド数
-     * @param wanted   CPUパーツから決まった希望スレッド数(メモリ等で削られる前)
-     * @param budgetMb RAMパーツから決まったメモリ予算(MB)
+     * @param tileSize     区画の一辺のチャンク数
+     * @param threads      並列スレッド数
+     * @param wanted       CPUパーツと頭打ちモードから決まった希望スレッド数(メモリ等で削られる前)
+     * @param threadCap    現在の頭打ちモードにおけるワールド上限スレッド数
+     * @param budgetMb     RAMパーツと他シミュレーション予約量から決まったメモリ予算(MB)
+     * @param bytesPerTile 1タイルあたりの推定ピークメモリ使用量(byte)
      */
-    private record Plan(int tileSize, int threads, int wanted, long budgetMb) {}
+    private record Plan(int tileSize, int threads, int wanted, int threadCap, long budgetMb, long bytesPerTile) {}
 
     /**
-     * CPUパーツ比率 → 並列数の上限(実コア数 x 比率)
-     * RAMパーツ比率 → メモリ予算(空きヒープ x HEAP_FRACTION x 比率)
+     * CPUパーツ比率＋スレッド頭打ちモード → 並列数の上限
+     * RAMパーツ比率＋ワールド空きヒープ(他シミュレーション予約分控除) → メモリ予算
      * の制約の下で、(スレッド数 x タイルの効率 x 負荷分散) が最大になるタイルサイズを選ぶ。
+     * 予算内に収まる候補が存在する場合は必ずその中から選び、いずれも収まらない低メモリ環境では
+     * 最小タイルサイズ(1スレッド)にフォールバックする。
      */
-    private static Plan plan(int side, double cpuRatio, double ramRatio) {
+    private static Plan plan(int side, double cpuRatio, double ramRatio, WorldSimulationPool pool, int mode) {
         Runtime rt = Runtime.getRuntime();
-        int cores = Math.max(1, Math.min(MAX_THREADS, rt.availableProcessors()));
-        int wanted = (int) Math.max(1, Math.min(cores, Math.round(cores * cpuRatio)));
+        int cores = Math.max(1, Math.min(WorldSimulationPool.MAX_THREADS, rt.availableProcessors()));
+        int threadCap = WorldSimulationPool.resolveThreadCap(cores, mode);
+        int wanted = (int) Math.max(1, Math.min(threadCap, Math.round(cores * cpuRatio)));
 
-        long used = rt.totalMemory() - rt.freeMemory();
-        long free = Math.max(0L, rt.maxMemory() - used);
-        long budget = (long) (free * HEAP_FRACTION * ramRatio);
+        long availableHeap = pool.getAvailablePlanningHeapBytes(mode);
+        long budget = (long) (availableHeap * ramRatio);
 
-        Plan best = null;
-        double bestScore = -1;
+        Plan bestFitting = null;
+        double bestFittingScore = -1;
+        Plan smallestFallback = null;
         int prev = -1;
         for (int cand : TILE_CANDIDATES) {
             int ts = Math.min(cand, side);
@@ -401,6 +398,14 @@ public class TestSimulatorBlockEntity extends BlockEntity implements MenuProvide
             int perAxis = tilesPerAxis(side, ts);
             int tiles = perAxis * perAxis;
             long perThread = (long) (ts + 4) * (ts + 4) * BYTES_PER_CHUNK;
+
+            // どの候補も予算に収まらない低メモリ時用の最小タイルフォールバック
+            smallestFallback = new Plan(ts, 1, wanted, threadCap, budget / (1024 * 1024), perThread);
+
+            if (perThread > budget) {
+                continue;
+            }
+
             int byMem = (int) Math.min(Integer.MAX_VALUE, Math.max(1L, budget / perThread));
             int eff = Math.max(1, Math.min(wanted, Math.min(byMem, tiles)));
 
@@ -411,12 +416,12 @@ public class TestSimulatorBlockEntity extends BlockEntity implements MenuProvide
             double score = eff * efficiency * balance;
 
             // 候補は大きい順なので、同点なら大きいタイルが残る
-            if (score > bestScore) {
-                bestScore = score;
-                best = new Plan(ts, eff, wanted, budget / (1024 * 1024));
+            if (score > bestFittingScore) {
+                bestFittingScore = score;
+                bestFitting = new Plan(ts, eff, wanted, threadCap, budget / (1024 * 1024), perThread);
             }
         }
-        return best;
+        return bestFitting != null ? bestFitting : smallestFallback;
     }
 
     private static int tilesPerAxis(int side, int ts) {
@@ -462,13 +467,16 @@ public class TestSimulatorBlockEntity extends BlockEntity implements MenuProvide
         );
         final Registry<Biome> biomeRegistry = registryAccess.registryOrThrow(Registries.BIOME);
 
-        // CPU/RAMパーツ → 並列数・タイルサイズ・メモリ予算
+        // CPU/RAMパーツ＋ワールド共有プール状態＋頭打ちモード → 並列数・タイルサイズ・メモリ予算
+        final WorldSimulationPool worldPool = WorldSimulationPool.get(serverLevel.getServer());
+        final int capMode = VCEConfig.threadCapMode();
         final double cpuRatio = cpuRatio(specs);
         final double ramRatio = ramRatio(specs);
-        final Plan plan = plan(side, cpuRatio, ramRatio);
-        LOGGER.info("VCE: sim {}x{} chunks, tile={}, threads={} (cpu {}% -> wanted {}), mem budget={}MB (ram {}%)",
-                side, side, plan.tileSize(), plan.threads(),
-                Math.round(cpuRatio * 100), plan.wanted(), plan.budgetMb(), Math.round(ramRatio * 100));
+        final Plan plan = plan(side, cpuRatio, ramRatio, worldPool, capMode);
+        LOGGER.info("VCE: sim {}x{} chunks, mode={} (cap {}), tile={}, threads={} (cpu {}% -> wanted {}), mem budget={}MB (ram {}%, world reserved={}MB)",
+                side, side, capMode, plan.threadCap(), plan.tileSize(), plan.threads(),
+                Math.round(cpuRatio * 100), plan.wanted(), plan.budgetMb(), Math.round(ramRatio * 100),
+                worldPool.getReservedBytes() / (1024 * 1024));
 
         // 進捗の初期化
         final int tilesPerAxis = tilesPerAxis(side, plan.tileSize());
@@ -486,85 +494,78 @@ public class TestSimulatorBlockEntity extends BlockEntity implements MenuProvide
         final long startTime = System.currentTimeMillis();
         final BooleanSupplier cancelled = () -> this.isRemoved() || !serverLevel.getServer().isRunning();
 
-        CompletableFuture.runAsync(() -> {
-            try {
-                resultQueue.add(runSimulation(serverLevel, noiseGen, randomState, biomeRegistry,
-                        startChunkX, startChunkZ, side, startTime, doneTiles, cancelled, plan));
-            } catch (Throwable t) {
-                LOGGER.error("VCE simulation failed", t);
-                resultQueue.add(SimResult.failure(System.currentTimeMillis() - startTime, String.valueOf(t)));
-            }
-        });
+        submitToWorldPool(worldPool, serverLevel, noiseGen, randomState, biomeRegistry,
+                startChunkX, startChunkZ, side, startTime, doneTiles, cancelled, plan, resultQueue);
     }
 
     /**
-     * 全体を tileSize x tileSize チャンクの区画に分け、区画ごとに生成→集計→破棄を繰り返す。
-     * 区画は plan.threads() 個のスレッドで並列に処理する。メモリ使用量は区画数ではなく並列数で決まる。
+     * 全体を tileSize x tileSize チャンクの区画に分け、ワールド共有プールへ投入する。
+     * スレッド数とメモリ予算はワールド内の全シミュレーターで共有・制御される。
      */
-    private static SimResult runSimulation(ServerLevel serverLevel, NoiseBasedChunkGenerator noiseGen,
-                                           RandomState randomState, Registry<Biome> biomeRegistry,
-                                           int startChunkX, int startChunkZ, int side, long startTime,
-                                           AtomicInteger doneTiles, BooleanSupplier cancelled,
-                                           Plan plan) throws Exception {
+    private static void submitToWorldPool(WorldSimulationPool worldPool,
+                                          ServerLevel serverLevel, NoiseBasedChunkGenerator noiseGen,
+                                          RandomState randomState, Registry<Biome> biomeRegistry,
+                                          int startChunkX, int startChunkZ, int side, long startTime,
+                                          AtomicInteger doneTiles, BooleanSupplier cancelled,
+                                          Plan plan, ConcurrentLinkedQueue<SimResult> resultQueue) {
         final int ts = plan.tileSize();
         final int tilesPerAxis = tilesPerAxis(side, ts);
         final int totalTiles = tilesPerAxis * tilesPerAxis;
-        final int threads = plan.threads();
 
         final Map<Block, Long> counts = new HashMap<>();
         final long[] totals = new long[2]; // [0]=ブロック, [1]=液体
         final int[] failed = new int[1];
         final Object lock = new Object();
 
-        ExecutorService pool = Executors.newFixedThreadPool(threads, r -> {
-            Thread t = new Thread(r, "vce-sim");
-            t.setDaemon(true);
-            t.setPriority(Thread.MIN_PRIORITY);
-            return t;
-        });
-
-        try {
-            List<Future<?>> futures = new ArrayList<>();
-            for (int tz = 0; tz < tilesPerAxis; tz++) {
-                for (int tx = 0; tx < tilesPerAxis; tx++) {
-                    final int boxMinX = startChunkX + tx * ts;
-                    final int boxMinZ = startChunkZ + tz * ts;
-                    futures.add(pool.submit(() -> {
-                        try {
-                            if (cancelled.getAsBoolean()) return;
-                            TileResult r = processTile(serverLevel, noiseGen, randomState, biomeRegistry,
-                                    boxMinX, boxMinZ, ts, startChunkX, startChunkZ, side);
-                            synchronized (lock) {
-                                r.counts().forEach((b, c) -> counts.merge(b, c, Long::sum));
-                                totals[0] += r.blocks();
-                                totals[1] += r.fluids();
-                            }
-                        } catch (Exception e) {
-                            LOGGER.warn("VCE tile failed at chunk ({}, {})", boxMinX, boxMinZ, e);
-                            synchronized (lock) {
-                                failed[0]++;
-                            }
-                        } finally {
-                            doneTiles.incrementAndGet();
+        List<Runnable> tasks = new ArrayList<>(totalTiles);
+        for (int tz = 0; tz < tilesPerAxis; tz++) {
+            for (int tx = 0; tx < tilesPerAxis; tx++) {
+                final int boxMinX = startChunkX + tx * ts;
+                final int boxMinZ = startChunkZ + tz * ts;
+                tasks.add(() -> {
+                    try {
+                        if (cancelled.getAsBoolean()) return;
+                        TileResult r = processTile(serverLevel, noiseGen, randomState, biomeRegistry,
+                                boxMinX, boxMinZ, ts, startChunkX, startChunkZ, side);
+                        synchronized (lock) {
+                            r.counts().forEach((b, c) -> counts.merge(b, c, Long::sum));
+                            totals[0] += r.blocks();
+                            totals[1] += r.fluids();
                         }
-                    }));
-                }
+                    } catch (Throwable e) {
+                        LOGGER.warn("VCE tile failed at chunk ({}, {})", boxMinX, boxMinZ, e);
+                        synchronized (lock) {
+                            failed[0]++;
+                        }
+                    } finally {
+                        doneTiles.incrementAndGet();
+                    }
+                });
             }
-            for (Future<?> f : futures) {
-                f.get();
-            }
-        } finally {
-            pool.shutdownNow();
         }
 
-        long elapsed = System.currentTimeMillis() - startTime;
-        if (failed[0] >= totalTiles) {
-            return SimResult.failure(elapsed, "all tiles failed");
-        }
-        if (failed[0] > 0) {
-            LOGGER.warn("VCE: {} of {} tiles failed; result is partial", failed[0], totalTiles);
-        }
-        return new SimResult(elapsed, totals[0], totals[1], counts, null);
+        worldPool.submitSimulation(tasks, plan.threads(), plan.bytesPerTile(), cancelled, () -> {
+            long elapsed = System.currentTimeMillis() - startTime;
+            int failedCount;
+            long totalBlocks;
+            long totalFluids;
+            Map<Block, Long> finalCounts;
+            synchronized (lock) {
+                failedCount = failed[0];
+                totalBlocks = totals[0];
+                totalFluids = totals[1];
+                finalCounts = new HashMap<>(counts);
+            }
+
+            if (failedCount >= totalTiles) {
+                resultQueue.add(SimResult.failure(elapsed, "all tiles failed"));
+                return;
+            }
+            if (failedCount > 0) {
+                LOGGER.warn("VCE: {} of {} tiles failed; result is partial", failedCount, totalTiles);
+            }
+            resultQueue.add(new SimResult(elapsed, totalBlocks, totalFluids, finalCounts, null));
+        });
     }
 
     /**
