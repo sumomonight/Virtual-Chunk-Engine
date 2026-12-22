@@ -22,14 +22,15 @@ public record MultiblockStructureRecipe(
         ItemStack jobBus = new ItemStack(ModBlocks.JOB_CARD_BUS.get());
         ItemStack exportBus = new ItemStack(ModBlocks.EXPORT_BUS.get());
 
-        // C / D / F の 3 枠は ControlTerminal / JobCardBus / ExportBus を各1個ずつ任意に入れ替え可能
+        // 上段: Drive | Terminal | Terminal (Item / Control 順不同)
+        // 下段: Bus   | Ctrl     | Bus      (Job  / Export  順不同)
         return new MultiblockStructureRecipe(
                 List.of(drive),
-                List.of(itemTerm),
-                List.of(controlTerm, jobBus, exportBus),
-                List.of(jobBus, exportBus, controlTerm),
+                List.of(itemTerm, controlTerm),
+                List.of(controlTerm, itemTerm),
+                List.of(jobBus, exportBus),
                 List.of(controller),
-                List.of(exportBus, controlTerm, jobBus)
+                List.of(exportBus, jobBus)
         );
     }
 }

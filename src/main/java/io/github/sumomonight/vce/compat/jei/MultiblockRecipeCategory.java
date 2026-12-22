@@ -20,8 +20,8 @@ import net.minecraft.world.item.ItemStack;
 /**
  * 3x2x1 マルチブロック構造（正面視）を表示する JEI レシピカテゴリ。
  * <pre>
- *   上段: A(PartDrive)  B(ItemTerminal)  C
- *   下段: D             E(Controller)    F
+ *   上段: Drive     Terminal     Terminal  (Item / Control 順不同)
+ *   下段: Bus       Controller   Bus       (Job / Export 順不同)
  * </pre>
  */
 public class MultiblockRecipeCategory implements IRecipeCategory<MultiblockStructureRecipe> {
@@ -30,13 +30,13 @@ public class MultiblockRecipeCategory implements IRecipeCategory<MultiblockStruc
             RecipeType.create(VCEMain.MOD_ID, "multiblock_structure", MultiblockStructureRecipe.class);
 
     public static final int WIDTH = 160;
-    public static final int HEIGHT = 104;
+    public static final int HEIGHT = 112;
 
     private static final int COL_LEFT = 45;
     private static final int COL_CENTER = 72;
     private static final int COL_RIGHT = 99;
-    private static final int ROW_TOP = 20;
-    private static final int ROW_BOTTOM = 47;
+    private static final int ROW_TOP = 26;
+    private static final int ROW_BOTTOM = 51;
 
     private final IDrawable background;
     private final IDrawable icon;
@@ -95,30 +95,26 @@ public class MultiblockRecipeCategory implements IRecipeCategory<MultiblockStruc
                 {COL_LEFT, ROW_TOP}, {COL_CENTER, ROW_TOP}, {COL_RIGHT, ROW_TOP},
                 {COL_LEFT, ROW_BOTTOM}, {COL_CENTER, ROW_BOTTOM}, {COL_RIGHT, ROW_BOTTOM}
         };
-        String[] labels = {"A", "B", "C*", "D*", "E", "F*"};
-        int[] labelColors = {0xFFCCCCCC, 0xFF88CCFF, 0xFFFFDD66, 0xFFFFDD66, 0xFF88FF88, 0xFFFFDD66};
 
         for (int i = 0; i < slots.length; i++) {
             int sx = slots[i][0] - 1;
             int sy = slots[i][1] - 1;
             g.fill(sx, sy, sx + 18, sy + 18, 0xFF141517);
             g.fill(sx + 1, sy + 1, sx + 17, sy + 17, 0xFF202224);
-
-            // スロット横に A/B/C* / D*/E/F* の識別ラベル
-            int lx = (i % 3 == 0) ? (sx - 12) : (i % 3 == 2 ? (sx + 20) : -999);
-            if (lx >= 0) {
-                g.drawString(font, labels[i], lx, sy + 5, labelColors[i], false);
-            }
         }
 
-        // B / E の中央識別
-        g.drawString(font, "B", COL_CENTER + 5, ROW_TOP - 8, 0xFF88CCFF, false);
-        g.drawString(font, "E", COL_CENTER + 5, ROW_BOTTOM + 19, 0xFF88FF88, false);
+        // 上段左(D)・上段中右(T)・下段左右(B)・下段中(C)の識別ラベル
+        g.drawString(font, "D", COL_LEFT - 11, ROW_TOP + 4, 0xFFCCCCCC, false);
+        g.drawString(font, "T", COL_CENTER + 5, ROW_TOP - 9, 0xFF88CCFF, false);
+        g.drawString(font, "T", COL_RIGHT + 20, ROW_TOP + 4, 0xFF88CCFF, false);
+        g.drawString(font, "B", COL_LEFT - 11, ROW_BOTTOM + 4, 0xFFFFDD66, false);
+        g.drawString(font, "C", COL_CENTER + 5, ROW_BOTTOM + 19, 0xFF88FF88, false);
+        g.drawString(font, "B", COL_RIGHT + 20, ROW_BOTTOM + 4, 0xFFFFDD66, false);
 
         // 構造ルール説明
         g.drawCenteredString(font, Component.translatable("jei.virtual_chunk_engine.multiblock.swap"),
-                WIDTH / 2, 76, 0xFFFFDD66);
+                WIDTH / 2, 82, 0xFFFFDD66);
         g.drawCenteredString(font, Component.translatable("jei.virtual_chunk_engine.multiblock.note"),
-                WIDTH / 2, 88, 0xFFBBBBBB);
+                WIDTH / 2, 95, 0xFFBBBBBB);
     }
 }

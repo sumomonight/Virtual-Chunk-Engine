@@ -58,10 +58,11 @@ import java.util.concurrent.atomic.AtomicLong;
  *
  * <h3>構成（正面から見て 横幅3 × 高さ2 × 奥行1）</h3>
  * <pre>
- *   上段: A(PartDrive)  B(ItemTerminal)  C
- *   下段: D             E(Controller)    F
+ *   上段: A(PartDrive)  B(Terminal)   C(Terminal)
+ *   下段: D(Bus)        E(Controller) F(Bus)
  * </pre>
- * {C, D, F} の3枠には ControlTerminal / JobCardBus / ExportBus を各1つ任意の位置に配置可能。
+ * {B, C} には ItemTerminal / ControlTerminal を各1つ（順不同）、
+ * {D, F} には JobCardBus / ExportBus を各1つ（順不同）で配置可能。
  * すべての計算・制御・ストレージ・エネルギー（Long.MAX_VALUE FE）をこのクラスに集約する。
  */
 public class ControllerBlockEntity extends BlockEntity {
@@ -211,24 +212,32 @@ public class ControllerBlockEntity extends BlockEntity {
 
         // 構造ブロックの共有を一切禁止するため、他 Controller に所属済みのブロックは除外する
         boolean okA = level.getBlockEntity(posA) instanceof PartDriveBlockEntity d && d.canBindTo(worldPosition);
-        boolean okB = level.getBlockEntity(posB) instanceof ItemTerminalBlockEntity it && it.canBindTo(worldPosition);
 
+        // 上段 B/C: ItemTerminal と ControlTerminal を各1つ（順不同）
+        BlockPos foundItemTerm = null;
         BlockPos foundControl = null;
+        for (BlockPos candidate : new BlockPos[]{posB, posC}) {
+            BlockEntity be = level.getBlockEntity(candidate);
+            if (be instanceof ItemTerminalBlockEntity it && it.canBindTo(worldPosition) && foundItemTerm == null) {
+                foundItemTerm = candidate;
+            } else if (be instanceof ControlTerminalBlockEntity ct && ct.canBindTo(worldPosition) && foundControl == null) {
+                foundControl = candidate;
+            }
+        }
+
+        // 下段 D/F: JobCardBus と ExportBus を各1つ（順不同）
         BlockPos foundJobBus = null;
         BlockPos foundExport = null;
-
-        for (BlockPos candidate : new BlockPos[]{posC, posD, posF}) {
+        for (BlockPos candidate : new BlockPos[]{posD, posF}) {
             BlockEntity be = level.getBlockEntity(candidate);
-            if (be instanceof ControlTerminalBlockEntity ct && ct.canBindTo(worldPosition) && foundControl == null) {
-                foundControl = candidate;
-            } else if (be instanceof JobCardBusBlockEntity jb && jb.canBindTo(worldPosition) && foundJobBus == null) {
+            if (be instanceof JobCardBusBlockEntity jb && jb.canBindTo(worldPosition) && foundJobBus == null) {
                 foundJobBus = candidate;
             } else if (be instanceof ExportBusBlockEntity eb && eb.canBindTo(worldPosition) && foundExport == null) {
                 foundExport = candidate;
             }
         }
 
-        boolean nowFormed = okA && okB && foundControl != null && foundJobBus != null && foundExport != null;
+        boolean nowFormed = okA && foundItemTerm != null && foundControl != null && foundJobBus != null && foundExport != null;
 
         if (!nowFormed) {
             if (formed) {
@@ -242,7 +251,7 @@ public class ControllerBlockEntity extends BlockEntity {
         boolean membershipChanged = !formed
                 || facing != formedFacing
                 || !posA.equals(drivePos)
-                || !posB.equals(itemTerminalPos)
+                || !foundItemTerm.equals(itemTerminalPos)
                 || !foundControl.equals(controlTerminalPos)
                 || !foundJobBus.equals(jobCardBusPos)
                 || !foundExport.equals(exportBusPos);
@@ -256,7 +265,7 @@ public class ControllerBlockEntity extends BlockEntity {
             formed = true;
             formedFacing = facing;
             drivePos = posA;
-            itemTerminalPos = posB;
+            itemTerminalPos = foundItemTerm;
             controlTerminalPos = foundControl;
             jobCardBusPos = foundJobBus;
             exportBusPos = foundExport;

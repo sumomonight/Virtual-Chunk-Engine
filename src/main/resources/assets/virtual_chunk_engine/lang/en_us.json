@@ -9,8 +9,8 @@
 
   "jei.virtual_chunk_engine.multiblock.title": "VCE Multiblock",
   "jei.virtual_chunk_engine.multiblock.front": "Front View (3x2x1, NSWE)",
-  "jei.virtual_chunk_engine.multiblock.swap": "* C / D / F can be swapped",
-  "jei.virtual_chunk_engine.multiblock.note": "Blocks cannot be shared",
+  "jei.virtual_chunk_engine.multiblock.swap": "T: Item/Control | B: Job/Export",
+  "jei.virtual_chunk_engine.multiblock.note": "Any order per row, no sharing",
 
   "jei.virtual_chunk_engine.info.controller.1": "Core block of the 3x2x1 Virtual Chunk Engine multiblock. Faces N/S/W/E horizontally.",
   "jei.virtual_chunk_engine.info.controller.2": "Centralizes all simulation logic, BigInteger storage, and FE buffer (up to Long.MAX_VALUE FE).",

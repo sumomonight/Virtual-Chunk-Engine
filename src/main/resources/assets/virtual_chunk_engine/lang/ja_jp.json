@@ -9,8 +9,8 @@
 
   "jei.virtual_chunk_engine.multiblock.title": "VCE マルチブロック",
   "jei.virtual_chunk_engine.multiblock.front": "正面図 (3x2x1 / NSWE)",
-  "jei.virtual_chunk_engine.multiblock.swap": "* C / D / F は入れ替え可能",
-  "jei.virtual_chunk_engine.multiblock.note": "構成ブロックの共有不可",
+  "jei.virtual_chunk_engine.multiblock.swap": "T: Item/Ctrl | B: Job/Export",
+  "jei.virtual_chunk_engine.multiblock.note": "各ペア順不同・共有不可",
 
   "jei.virtual_chunk_engine.info.controller.1": "3x2x1 マルチブロックの中枢ブロック。向きは水平4方向（N/S/W/E）のみ。",
   "jei.virtual_chunk_engine.info.controller.2": "全ロジック・BigInteger 保持ストレージ・電力（最大 Long.MAX_VALUE FE）を集約します。",
