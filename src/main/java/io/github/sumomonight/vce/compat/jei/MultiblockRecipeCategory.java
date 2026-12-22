@@ -41,13 +41,13 @@ public class MultiblockRecipeCategory implements IRecipeCategory<MultiblockStruc
     public static final RecipeType<MultiblockStructureRecipe> RECIPE_TYPE =
             RecipeType.create(VCEMain.MOD_ID, "multiblock_structure", MultiblockStructureRecipe.class);
 
-    public static final int WIDTH = 154;
-    public static final int HEIGHT = 114;
+    public static final int WIDTH = 160;
+    public static final int HEIGHT = 104;
 
     private static final int VIEW_LEFT = 4;
     private static final int VIEW_TOP = 24;
     private static final int VIEW_RIGHT = WIDTH - 4;
-    private static final int VIEW_BOTTOM = 104;
+    private static final int VIEW_BOTTOM = HEIGHT - 4;
 
     private static final float DEFAULT_YAW = 30.0f;
     private static final float DEFAULT_PITCH = 22.0f;
