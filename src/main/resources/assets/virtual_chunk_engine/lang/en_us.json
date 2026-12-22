@@ -13,12 +13,6 @@
   "jei.virtual_chunk_engine.multiblock.swap": "Top: Drive | T | T  /  Bot: B | Ctrl | B",
   "jei.virtual_chunk_engine.multiblock.note": "T(Item/Ctrl) & B(Job/Exp): any order",
 
-  "jei.virtual_chunk_engine.printer.title": "JobCard Printer",
-  "jei.virtual_chunk_engine.printer.header": "Printer I/O (Front IN / Back OUT)",
-  "jei.virtual_chunk_engine.printer.desc1": "Stamps seed & chunk coords onto JobCards",
-  "jei.virtual_chunk_engine.printer.desc2": "Blue(Front): pull IN | Orange(Back): push OUT",
-  "jei.virtual_chunk_engine.printer.desc3": "Instant stamping with ON/OFF toggle",
-
   "jei.virtual_chunk_engine.info.controller.1": "Core block of the 3x2x1 Virtual Chunk Engine multiblock. Faces N/S/W/E horizontally.",
   "jei.virtual_chunk_engine.info.controller.2": "Centralizes all simulation logic, BigInteger storage, and FE buffer (up to Long.MAX_VALUE FE).",
   "jei.virtual_chunk_engine.info.controller.3": "Consumes W/t * config fePerWatt while active. Breaks or rotates cancel the current job safely.",

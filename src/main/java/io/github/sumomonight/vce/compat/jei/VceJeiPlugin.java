@@ -32,20 +32,16 @@ public class VceJeiPlugin implements IModPlugin {
 
     @Override
     public void registerCategories(IRecipeCategoryRegistration registration) {
-        var guiHelper = registration.getJeiHelpers().getGuiHelper();
         registration.addRecipeCategories(
-                new MultiblockRecipeCategory(guiHelper),
-                new PrinterRecipeCategory(guiHelper)
+                new MultiblockRecipeCategory(registration.getJeiHelpers().getGuiHelper())
         );
     }
 
     @Override
     public void registerRecipes(IRecipeRegistration registration) {
-        // 1. マルチブロック構造カテゴリ & Printer 説明タブ
+        // 1. マルチブロック構造カテゴリ
         registration.addRecipes(MultiblockRecipeCategory.RECIPE_TYPE,
                 List.of(MultiblockStructureRecipe.createDefault()));
-        registration.addRecipes(PrinterRecipeCategory.RECIPE_TYPE,
-                List.of(PrinterRecipe.createDefault()));
 
         // 2. 各ブロック・アイテムの Information ページ
         registration.addIngredientInfo(
@@ -119,6 +115,5 @@ public class VceJeiPlugin implements IModPlugin {
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.CONTROL_TERMINAL.get()), MultiblockRecipeCategory.RECIPE_TYPE);
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.JOB_CARD_BUS.get()), MultiblockRecipeCategory.RECIPE_TYPE);
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.EXPORT_BUS.get()), MultiblockRecipeCategory.RECIPE_TYPE);
-        registration.addRecipeCatalyst(new ItemStack(ModBlocks.PRINTER.get()), PrinterRecipeCategory.RECIPE_TYPE);
     }
 }

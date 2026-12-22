@@ -13,12 +13,6 @@
   "jei.virtual_chunk_engine.multiblock.swap": "上: Drive | T | T  /  下: B | Ctrl | B",
   "jei.virtual_chunk_engine.multiblock.note": "T(Item/Ctrl)・B(Job/Exp) は左右順不同",
 
-  "jei.virtual_chunk_engine.printer.title": "ジョブカードプリンター",
-  "jei.virtual_chunk_engine.printer.header": "Printer 入出力 (前面搬入 / 背面搬出)",
-  "jei.virtual_chunk_engine.printer.desc1": "JobCard にシードと座標を即座に印字",
-  "jei.virtual_chunk_engine.printer.desc2": "青(前面): 自動引き出し / 橙(背面): 自動押し出し",
-  "jei.virtual_chunk_engine.printer.desc3": "GUI に有効 / 無効トグル付き",
-
   "jei.virtual_chunk_engine.info.controller.1": "3x2x1 マルチブロックの中枢ブロック。向きは水平4方向（N/S/W/E）のみ。",
   "jei.virtual_chunk_engine.info.controller.2": "全ロジック・BigInteger 保持ストレージ・電力（最大 Long.MAX_VALUE FE）を集約します。",
   "jei.virtual_chunk_engine.info.controller.3": "稼働中は Config 比率の W/t で FE を消費。構造変化や回転時は安全に途中停止します。",
