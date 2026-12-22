@@ -72,13 +72,13 @@ public class TestSimulatorBlockEntity extends BlockEntity implements MenuProvide
     private volatile SimulationEngine.RunningSimulation runningSim = null;
     private int lastShownPercent = -1;
 
-    // Storage 仮想バッファ & I/O 転送用
-    private final Map<Block, Long> pendingBuffer = new HashMap<>(); // 解析済み・Storage書き込み待ち
-    private final Map<Block, Long> storedCounts = new HashMap<>();  // Storageに書き込み済み
-    private long totalPending = 0;
-    private long totalStored = 0;
-    private long totalFluidsStored = 0;
-    private long pendingFluids = 0;
+    // Storage 仮想バッファ & I/O 転送用（BigInteger 管理）
+    private final Map<Block, BigInteger> pendingBuffer = new HashMap<>(); // 解析済み・Storage書き込み待ち
+    private final Map<Block, BigInteger> storedCounts = new HashMap<>();  // Storageに書き込み済み
+    private BigInteger totalPending = BigInteger.ZERO;
+    private BigInteger totalStored = BigInteger.ZERO;
+    private BigInteger totalFluidsStored = BigInteger.ZERO;
+    private BigInteger pendingFluids = BigInteger.ZERO;
     private boolean storageOverflow = false;
 
     public TestSimulatorBlockEntity(BlockPos pos, BlockState state) {
@@ -147,12 +147,12 @@ public class TestSimulatorBlockEntity extends BlockEntity implements MenuProvide
     public int getCount(int category) { return selectedCount[category]; }
     public boolean isRunning() { return isRunning; }
     public String getStatusText() { return statusText; }
-    public long getTotalStored() { return totalStored; }
-    public long getTotalPending() { return totalPending; }
-    public long getTotalFluidsStored() { return totalFluidsStored; }
+    public BigInteger getTotalStored() { return totalStored; }
+    public BigInteger getTotalPending() { return totalPending; }
+    public BigInteger getTotalFluidsStored() { return totalFluidsStored; }
     public long getLastElapsedMs() { return lastElapsedMs; }
     public boolean isStorageOverflow() { return storageOverflow; }
-    public Map<Block, Long> getStoredCounts() { return storedCounts; }
+    public Map<Block, BigInteger> getStoredCounts() { return storedCounts; }
 
     // --- Long FE (常時 Long.MAX_VALUE を保持) ---
     public long getEnergyStored() {
@@ -193,10 +193,10 @@ public class TestSimulatorBlockEntity extends BlockEntity implements MenuProvide
     public void clearStorage() {
         pendingBuffer.clear();
         storedCounts.clear();
-        totalPending = 0;
-        totalStored = 0;
-        pendingFluids = 0;
-        totalFluidsStored = 0;
+        totalPending = BigInteger.ZERO;
+        totalStored = BigInteger.ZERO;
+        pendingFluids = BigInteger.ZERO;
+        totalFluidsStored = BigInteger.ZERO;
         storageOverflow = false;
         statusText = "CLEARED";
         sync();
@@ -307,9 +307,9 @@ public class TestSimulatorBlockEntity extends BlockEntity implements MenuProvide
                 changed = true;
                 continue;
             }
-            result.counts().forEach((b, cnt) -> be.pendingBuffer.merge(b, cnt, Long::sum));
-            be.totalPending += result.totalBlocks();
-            be.pendingFluids += result.totalFluids();
+            result.counts().forEach((b, cnt) -> be.pendingBuffer.merge(b, BigInteger.valueOf(cnt), BigInteger::add));
+            be.totalPending = be.totalPending.add(BigInteger.valueOf(result.totalBlocks()));
+            be.pendingFluids = be.pendingFluids.add(BigInteger.valueOf(result.totalFluids()));
             be.statusText = "WRITING TO STORAGE...";
             changed = true;
         }
@@ -333,11 +333,11 @@ public class TestSimulatorBlockEntity extends BlockEntity implements MenuProvide
         }
 
         // 2. Storage の ioSpeed と capacity に従って流し込み
-        if (be.totalPending > 0 || be.pendingFluids > 0) {
+        if (be.totalPending.signum() > 0 || be.pendingFluids.signum() > 0) {
             Specs specs = be.calculateSpecs();
             long ioBudget = Math.max(0, specs.storageIo());
             BigInteger cap = specs.storageCap();
-            BigInteger used = BigInteger.valueOf(be.totalStored).add(BigInteger.valueOf(be.totalFluidsStored));
+            BigInteger used = be.totalStored.add(be.totalFluidsStored);
 
             if (cap.signum() <= 0 || used.compareTo(cap) >= 0) {
                 be.storageOverflow = true;
@@ -345,36 +345,34 @@ public class TestSimulatorBlockEntity extends BlockEntity implements MenuProvide
                 changed = true;
             } else if (ioBudget > 0) {
                 BigInteger remainingCap = cap.subtract(used);
-                long budget = remainingCap.compareTo(BigInteger.valueOf(ioBudget)) >= 0
-                        ? ioBudget
-                        : remainingCap.longValue();
+                BigInteger budget = remainingCap.min(BigInteger.valueOf(ioBudget));
 
                 // ブロックを I/O 枠の分だけ転送
                 var it = be.pendingBuffer.entrySet().iterator();
-                while (it.hasNext() && budget > 0) {
+                while (it.hasNext() && budget.signum() > 0) {
                     var entry = it.next();
-                    long move = Math.min(entry.getValue(), budget);
-                    be.storedCounts.merge(entry.getKey(), move, Long::sum);
-                    be.totalStored += move;
-                    be.totalPending -= move;
-                    budget -= move;
-                    if (move >= entry.getValue()) {
+                    BigInteger move = entry.getValue().min(budget);
+                    be.storedCounts.merge(entry.getKey(), move, BigInteger::add);
+                    be.totalStored = be.totalStored.add(move);
+                    be.totalPending = be.totalPending.subtract(move).max(BigInteger.ZERO);
+                    budget = budget.subtract(move);
+                    if (move.compareTo(entry.getValue()) >= 0) {
                         it.remove();
                     } else {
-                        entry.setValue(entry.getValue() - move);
+                        entry.setValue(entry.getValue().subtract(move));
                     }
                 }
 
                 // 液体ソースも残りの枠で転送
-                if (budget > 0 && be.pendingFluids > 0) {
-                    long moveF = Math.min(be.pendingFluids, budget);
-                    be.totalFluidsStored += moveF;
-                    be.pendingFluids -= moveF;
+                if (budget.signum() > 0 && be.pendingFluids.signum() > 0) {
+                    BigInteger moveF = be.pendingFluids.min(budget);
+                    be.totalFluidsStored = be.totalFluidsStored.add(moveF);
+                    be.pendingFluids = be.pendingFluids.subtract(moveF).max(BigInteger.ZERO);
                 }
 
-                if (be.totalPending == 0 && be.pendingFluids == 0) {
+                if (be.totalPending.signum() == 0 && be.pendingFluids.signum() == 0) {
                     be.statusText = "DONE (" + be.lastElapsedMs + "ms)";
-                } else if (BigInteger.valueOf(be.totalStored).add(BigInteger.valueOf(be.totalFluidsStored)).compareTo(cap) >= 0) {
+                } else if (be.totalStored.add(be.totalFluidsStored).compareTo(cap) >= 0) {
                     be.storageOverflow = true;
                     be.statusText = "STORAGE FULL";
                 }
@@ -426,20 +424,20 @@ public class TestSimulatorBlockEntity extends BlockEntity implements MenuProvide
         tag.putBoolean("Running", isRunning);
         tag.putString("Status", statusText);
         tag.putLong("Elapsed", lastElapsedMs);
-        tag.putLong("TotalStored", totalStored);
-        tag.putLong("TotalPending", totalPending);
-        tag.putLong("FluidsStored", totalFluidsStored);
+        tag.putString("TotalStored", totalStored.toString());
+        tag.putString("TotalPending", totalPending.toString());
+        tag.putString("FluidsStored", totalFluidsStored.toString());
         tag.putBoolean("Overflow", storageOverflow);
         energyStorage.save(tag);
 
         // 上位120件まで同期（MEターミナルのスクロール確認用）
         CompoundTag topTag = new CompoundTag();
         storedCounts.entrySet().stream()
-                .sorted((a, b) -> Long.compare(b.getValue(), a.getValue()))
+                .sorted((a, b) -> b.getValue().compareTo(a.getValue()))
                 .limit(120)
                 .forEach(e -> {
                     ResourceLocation key = ForgeRegistries.BLOCKS.getKey(e.getKey());
-                    if (key != null) topTag.putLong(key.toString(), e.getValue());
+                    if (key != null) topTag.putString(key.toString(), e.getValue().toString());
                 });
         tag.put("TopStored", topTag);
     }
@@ -469,9 +467,9 @@ public class TestSimulatorBlockEntity extends BlockEntity implements MenuProvide
         isRunning = tag.getBoolean("Running");
         statusText = tag.getString("Status");
         lastElapsedMs = tag.getLong("Elapsed");
-        totalStored = tag.getLong("TotalStored");
-        totalPending = tag.getLong("TotalPending");
-        totalFluidsStored = tag.getLong("FluidsStored");
+        totalStored = readBigInt(tag, "TotalStored");
+        totalPending = readBigInt(tag, "TotalPending");
+        totalFluidsStored = readBigInt(tag, "FluidsStored");
         storageOverflow = tag.getBoolean("Overflow");
 
         if (level != null && level.isClientSide && tag.contains("TopStored")) {
@@ -481,10 +479,24 @@ public class TestSimulatorBlockEntity extends BlockEntity implements MenuProvide
                 ResourceLocation rl = ResourceLocation.tryParse(key);
                 Block b = (rl != null) ? ForgeRegistries.BLOCKS.getValue(rl) : null;
                 if (b != null) {
-                    storedCounts.put(b, topTag.getLong(key));
+                    BigInteger v = readBigInt(topTag, key);
+                    if (v.signum() > 0) storedCounts.put(b, v);
                 }
             }
         }
+    }
+
+    private static BigInteger readBigInt(CompoundTag tag, String key) {
+        if (!tag.contains(key)) return BigInteger.ZERO;
+        if (tag.getTagType(key) == net.minecraft.nbt.Tag.TAG_STRING) {
+            try {
+                BigInteger v = new BigInteger(tag.getString(key));
+                return v.signum() > 0 ? v : BigInteger.ZERO;
+            } catch (NumberFormatException e) {
+                return BigInteger.ZERO;
+            }
+        }
+        return BigInteger.valueOf(Math.max(0L, tag.getLong(key)));
     }
 
     public record Specs(

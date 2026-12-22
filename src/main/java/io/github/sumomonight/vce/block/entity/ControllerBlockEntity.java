@@ -69,6 +69,8 @@ public class ControllerBlockEntity extends BlockEntity {
     private static final Logger LOGGER = LogUtils.getLogger();
 
     public static final int MB_PER_SOURCE = 1000;
+    /** 1回の搬出で int オーバーフローさせない最大ソース数 (2,147,483 * 1000 = 2,147,483,000 mB) */
+    public static final int MAX_EXPORT_FLUID_SOURCES = Integer.MAX_VALUE / MB_PER_SOURCE;
     public static final long ENERGY_CAPACITY = Long.MAX_VALUE;
 
     private static final int MAX_SYNC_BLOCKS = 120;
@@ -129,20 +131,20 @@ public class ControllerBlockEntity extends BlockEntity {
     private final ConcurrentLinkedQueue<SimulationEngine.SimResult> resultQueue = new ConcurrentLinkedQueue<>();
     private final Deque<ItemStack> pendingShredded = new ArrayDeque<>();
 
-    // --- 書き込み待ちバッファ & 確定保持ストレージ（液体は mB 単位で保持） ---
-    private final Map<Block, Long> pendingBlocks = new HashMap<>();
-    private final Map<Fluid, Long> pendingFluidsMb = new HashMap<>();
-    private final Map<Block, Long> storedBlocks = new HashMap<>();
-    private final Map<Fluid, Long> storedFluidsMb = new HashMap<>();
+    // --- 書き込み待ちバッファ & 確定保持ストレージ（アイテム・液体ともに BigInteger。液体は 1ソース=1000mB=1block 換算） ---
+    private final Map<Block, BigInteger> pendingBlocks = new HashMap<>();
+    private final Map<Fluid, BigInteger> pendingFluids = new HashMap<>();
+    private final Map<Block, BigInteger> storedBlocks = new HashMap<>();
+    private final Map<Fluid, BigInteger> storedFluids = new HashMap<>();
 
-    private long totalPendingBlocks = 0L;
-    private long totalPendingFluidsMb = 0L;
-    private long totalStoredBlocks = 0L;
-    private long totalStoredFluidsMb = 0L;
+    private BigInteger totalPendingBlocks = BigInteger.ZERO;
+    private BigInteger totalPendingFluids = BigInteger.ZERO;
+    private BigInteger totalStoredBlocks = BigInteger.ZERO;
+    private BigInteger totalStoredFluids = BigInteger.ZERO;
 
     // ExportBus 参照用ソート済みスナップショット
-    private transient List<Map.Entry<Block, Long>> cachedBlockList = List.of();
-    private transient List<Map.Entry<Fluid, Long>> cachedFluidList = List.of();
+    private transient List<Map.Entry<Block, BigInteger>> cachedBlockList = List.of();
+    private transient List<Map.Entry<Fluid, BigInteger>> cachedFluidList = List.of();
     private transient boolean blockListDirty = true;
     private transient boolean fluidListDirty = true;
     private transient boolean clientCanStart = false;
@@ -473,9 +475,9 @@ public class ControllerBlockEntity extends BlockEntity {
 
         // 途中結果をすべて破棄
         pendingBlocks.clear();
-        pendingFluidsMb.clear();
-        totalPendingBlocks = 0L;
-        totalPendingFluidsMb = 0L;
+        pendingFluids.clear();
+        totalPendingBlocks = BigInteger.ZERO;
+        totalPendingFluids = BigInteger.ZERO;
 
         returnActiveCardAsShredded();
 
@@ -554,9 +556,9 @@ public class ControllerBlockEntity extends BlockEntity {
             be.lastElapsedMs = result.elapsedMs();
             if (result.cancelled()) {
                 be.pendingBlocks.clear();
-                be.pendingFluidsMb.clear();
-                be.totalPendingBlocks = 0L;
-                be.totalPendingFluidsMb = 0L;
+                be.pendingFluids.clear();
+                be.totalPendingBlocks = BigInteger.ZERO;
+                be.totalPendingFluids = BigInteger.ZERO;
                 be.returnActiveCardAsShredded();
                 be.simState = SimState.STOPPED;
                 be.cachedTotalWatt = 0L;
@@ -577,15 +579,12 @@ public class ControllerBlockEntity extends BlockEntity {
                 continue;
             }
 
-            result.counts().forEach((b, cnt) -> be.pendingBlocks.merge(b, cnt, Long::sum));
-            result.fluidCounts().forEach((f, sources) -> {
-                long mb = safeMulLong(sources, MB_PER_SOURCE);
-                be.pendingFluidsMb.merge(f, mb, Long::sum);
-            });
+            result.counts().forEach((b, cnt) -> be.pendingBlocks.merge(b, BigInteger.valueOf(cnt), BigInteger::add));
+            result.fluidCounts().forEach((f, sources) -> be.pendingFluids.merge(f, BigInteger.valueOf(sources), BigInteger::add));
             be.totalPendingBlocks = sumValues(be.pendingBlocks);
-            be.totalPendingFluidsMb = sumValues(be.pendingFluidsMb);
+            be.totalPendingFluids = sumValues(be.pendingFluids);
 
-            if (be.totalPendingBlocks == 0L && be.totalPendingFluidsMb == 0L) {
+            if (be.totalPendingBlocks.signum() == 0 && be.totalPendingFluids.signum() == 0) {
                 be.finishWritingPhase(SimState.DONE, "DONE (" + be.lastElapsedMs + "ms)");
             } else {
                 be.simState = SimState.WRITING;
@@ -658,85 +657,81 @@ public class ControllerBlockEntity extends BlockEntity {
 
         long ioBudget = Math.max(0L, cachedStorageIo);
         BigInteger cap = cachedStorageCap.signum() > 0 ? cachedStorageCap : BigInteger.ZERO;
-        BigInteger currentUnits = BigInteger.valueOf(totalStoredUnits());
+        BigInteger currentUnits = totalStoredUnits();
 
         if (cap.signum() <= 0 || currentUnits.compareTo(cap) >= 0) {
             storageOverflow = true;
             pendingBlocks.clear();
-            pendingFluidsMb.clear();
-            totalPendingBlocks = 0L;
-            totalPendingFluidsMb = 0L;
+            pendingFluids.clear();
+            totalPendingBlocks = BigInteger.ZERO;
+            totalPendingFluids = BigInteger.ZERO;
             finishWritingPhase(SimState.STORAGE_FULL, "STORAGE FULL");
             return true;
         }
 
         if (ioBudget <= 0L) {
-            // I/O速度0の場合は進行不能なので安全に終了しロック解除
             storageOverflow = true;
             pendingBlocks.clear();
-            pendingFluidsMb.clear();
-            totalPendingBlocks = 0L;
-            totalPendingFluidsMb = 0L;
+            pendingFluids.clear();
+            totalPendingBlocks = BigInteger.ZERO;
+            totalPendingFluids = BigInteger.ZERO;
             finishWritingPhase(SimState.STORAGE_FULL, "NO STORAGE IO");
             return true;
         }
 
         BigInteger remainingCap = cap.subtract(currentUnits);
-        long budget = remainingCap.compareTo(BigInteger.valueOf(ioBudget)) >= 0
-                ? ioBudget
-                : remainingCap.longValue();
+        BigInteger budget = remainingCap.min(BigInteger.valueOf(ioBudget));
 
         // ブロックを転送
-        Iterator<Map.Entry<Block, Long>> blockIt = pendingBlocks.entrySet().iterator();
-        while (blockIt.hasNext() && budget > 0L) {
-            Map.Entry<Block, Long> entry = blockIt.next();
-            long move = Math.min(entry.getValue(), budget);
-            if (move <= 0L) continue;
-            storedBlocks.merge(entry.getKey(), move, Long::sum);
-            totalStoredBlocks = safeAddLong(totalStoredBlocks, move);
-            totalPendingBlocks = Math.max(0L, totalPendingBlocks - move);
-            budget -= move;
+        Iterator<Map.Entry<Block, BigInteger>> blockIt = pendingBlocks.entrySet().iterator();
+        while (blockIt.hasNext() && budget.signum() > 0) {
+            Map.Entry<Block, BigInteger> entry = blockIt.next();
+            BigInteger move = entry.getValue().min(budget);
+            if (move.signum() <= 0) continue;
+            storedBlocks.merge(entry.getKey(), move, BigInteger::add);
+            totalStoredBlocks = totalStoredBlocks.add(move);
+            totalPendingBlocks = totalPendingBlocks.subtract(move).max(BigInteger.ZERO);
+            budget = budget.subtract(move);
             blockListDirty = true;
-            if (move >= entry.getValue()) {
+            if (move.compareTo(entry.getValue()) >= 0) {
                 blockIt.remove();
             } else {
-                entry.setValue(entry.getValue() - move);
+                entry.setValue(entry.getValue().subtract(move));
             }
         }
 
-        // 液体を転送（1ソース相当 = 1000mB として I/O 枠を消費）
-        if (budget > 0L && !pendingFluidsMb.isEmpty()) {
-            long mbBudget = safeMulLong(budget, MB_PER_SOURCE);
-            Iterator<Map.Entry<Fluid, Long>> fluidIt = pendingFluidsMb.entrySet().iterator();
-            while (fluidIt.hasNext() && mbBudget > 0L) {
-                Map.Entry<Fluid, Long> entry = fluidIt.next();
-                long moveMb = Math.min(entry.getValue(), mbBudget);
-                if (moveMb <= 0L) continue;
-                storedFluidsMb.merge(entry.getKey(), moveMb, Long::sum);
-                totalStoredFluidsMb = safeAddLong(totalStoredFluidsMb, moveMb);
-                totalPendingFluidsMb = Math.max(0L, totalPendingFluidsMb - moveMb);
-                mbBudget -= moveMb;
+        // 液体を転送（1ソース = 1000mB = 1block 換算）
+        if (budget.signum() > 0 && !pendingFluids.isEmpty()) {
+            Iterator<Map.Entry<Fluid, BigInteger>> fluidIt = pendingFluids.entrySet().iterator();
+            while (fluidIt.hasNext() && budget.signum() > 0) {
+                Map.Entry<Fluid, BigInteger> entry = fluidIt.next();
+                BigInteger move = entry.getValue().min(budget);
+                if (move.signum() <= 0) continue;
+                storedFluids.merge(entry.getKey(), move, BigInteger::add);
+                totalStoredFluids = totalStoredFluids.add(move);
+                totalPendingFluids = totalPendingFluids.subtract(move).max(BigInteger.ZERO);
+                budget = budget.subtract(move);
                 fluidListDirty = true;
-                if (moveMb >= entry.getValue()) {
+                if (move.compareTo(entry.getValue()) >= 0) {
                     fluidIt.remove();
                 } else {
-                    entry.setValue(entry.getValue() - moveMb);
+                    entry.setValue(entry.getValue().subtract(move));
                 }
             }
         }
 
-        if (pendingBlocks.isEmpty() && pendingFluidsMb.isEmpty()) {
-            totalPendingBlocks = 0L;
-            totalPendingFluidsMb = 0L;
+        if (pendingBlocks.isEmpty() && pendingFluids.isEmpty()) {
+            totalPendingBlocks = BigInteger.ZERO;
+            totalPendingFluids = BigInteger.ZERO;
             finishWritingPhase(SimState.DONE, "DONE (" + lastElapsedMs + "ms)");
             return true;
         }
-        if (BigInteger.valueOf(totalStoredUnits()).compareTo(cap) >= 0) {
+        if (totalStoredUnits().compareTo(cap) >= 0) {
             storageOverflow = true;
             pendingBlocks.clear();
-            pendingFluidsMb.clear();
-            totalPendingBlocks = 0L;
-            totalPendingFluidsMb = 0L;
+            pendingFluids.clear();
+            totalPendingBlocks = BigInteger.ZERO;
+            totalPendingFluids = BigInteger.ZERO;
             finishWritingPhase(SimState.STORAGE_FULL, "STORAGE FULL");
             return true;
         }
@@ -752,28 +747,28 @@ public class ControllerBlockEntity extends BlockEntity {
         updateDriveLock();
     }
 
-    // --- ExportBus からの取り出し ---
+    // --- ExportBus からの取り出し（BigInteger -> int、液体は 1000mB 区切り） ---
 
     public boolean hasStoredOutput() {
-        return totalStoredBlocks > 0L || totalStoredFluidsMb > 0L;
+        return totalStoredBlocks.signum() > 0 || totalStoredFluids.signum() > 0;
     }
 
-    public List<Map.Entry<Block, Long>> getStoredBlockList() {
+    public List<Map.Entry<Block, BigInteger>> getStoredBlockList() {
         if (blockListDirty) {
             cachedBlockList = storedBlocks.entrySet().stream()
-                    .filter(e -> e.getValue() > 0L)
-                    .sorted((a, b) -> Long.compare(b.getValue(), a.getValue()))
+                    .filter(e -> e.getValue().signum() > 0)
+                    .sorted((a, b) -> b.getValue().compareTo(a.getValue()))
                     .toList();
             blockListDirty = false;
         }
         return cachedBlockList;
     }
 
-    public List<Map.Entry<Fluid, Long>> getStoredFluidList() {
+    public List<Map.Entry<Fluid, BigInteger>> getStoredFluidList() {
         if (fluidListDirty) {
-            cachedFluidList = storedFluidsMb.entrySet().stream()
-                    .filter(e -> e.getValue() > 0L)
-                    .sorted((a, b) -> Long.compare(b.getValue(), a.getValue()))
+            cachedFluidList = storedFluids.entrySet().stream()
+                    .filter(e -> e.getValue().signum() > 0)
+                    .sorted((a, b) -> b.getValue().compareTo(a.getValue()))
                     .toList();
             fluidListDirty = false;
         }
@@ -782,44 +777,51 @@ public class ControllerBlockEntity extends BlockEntity {
 
     public ItemStack extractBlock(Block block, int maxAmount, boolean simulate) {
         if (maxAmount <= 0) return ItemStack.EMPTY;
-        long stored = storedBlocks.getOrDefault(block, 0L);
-        if (stored <= 0L) return ItemStack.EMPTY;
+        BigInteger stored = storedBlocks.getOrDefault(block, BigInteger.ZERO);
+        if (stored.signum() <= 0) return ItemStack.EMPTY;
         Item item = block.asItem();
         if (item == Items.AIR) return ItemStack.EMPTY;
 
-        int extract = (int) Math.min(maxAmount, stored);
+        int extract = stored.min(BigInteger.valueOf(maxAmount)).intValue();
+        if (extract <= 0) return ItemStack.EMPTY;
         if (!simulate) {
-            long remain = stored - extract;
-            if (remain <= 0L) {
+            BigInteger remain = stored.subtract(BigInteger.valueOf(extract));
+            if (remain.signum() <= 0) {
                 storedBlocks.remove(block);
             } else {
                 storedBlocks.put(block, remain);
             }
-            totalStoredBlocks = Math.max(0L, totalStoredBlocks - extract);
+            totalStoredBlocks = totalStoredBlocks.subtract(BigInteger.valueOf(extract)).max(BigInteger.ZERO);
             blockListDirty = true;
             sync();
         }
         return new ItemStack(item, extract);
     }
 
+    /**
+     * 液体を 1000mB 区切りでのみ取り出す（1000mB 未満の要求は無駄にソースを消費しないよう EMPTY を返す）。
+     */
     public FluidStack extractFluid(Fluid fluid, int maxMb, boolean simulate) {
-        if (maxMb <= 0) return FluidStack.EMPTY;
-        long storedMb = storedFluidsMb.getOrDefault(fluid, 0L);
-        if (storedMb <= 0L) return FluidStack.EMPTY;
+        if (maxMb < MB_PER_SOURCE) return FluidStack.EMPTY;
+        BigInteger storedSources = storedFluids.getOrDefault(fluid, BigInteger.ZERO);
+        if (storedSources.signum() <= 0) return FluidStack.EMPTY;
 
-        int extractMb = (int) Math.min(maxMb, storedMb);
+        int maxSources = Math.min(maxMb / MB_PER_SOURCE, MAX_EXPORT_FLUID_SOURCES);
+        int extractSources = storedSources.min(BigInteger.valueOf(maxSources)).intValue();
+        if (extractSources <= 0) return FluidStack.EMPTY;
+
         if (!simulate) {
-            long remain = storedMb - extractMb;
-            if (remain <= 0L) {
-                storedFluidsMb.remove(fluid);
+            BigInteger remain = storedSources.subtract(BigInteger.valueOf(extractSources));
+            if (remain.signum() <= 0) {
+                storedFluids.remove(fluid);
             } else {
-                storedFluidsMb.put(fluid, remain);
+                storedFluids.put(fluid, remain);
             }
-            totalStoredFluidsMb = Math.max(0L, totalStoredFluidsMb - extractMb);
+            totalStoredFluids = totalStoredFluids.subtract(BigInteger.valueOf(extractSources)).max(BigInteger.ZERO);
             fluidListDirty = true;
             sync();
         }
-        return new FluidStack(fluid, extractMb);
+        return new FluidStack(fluid, extractSources * MB_PER_SOURCE);
     }
 
     // --- ゲッター（UI / 表示用） ---
@@ -838,21 +840,21 @@ public class ControllerBlockEntity extends BlockEntity {
     public long getPreviewFePerTick() { return previewFePerTick; }
     public boolean isStorageOverflow() { return storageOverflow; }
     public BigInteger getCachedStorageCap() { return cachedStorageCap; }
-    public long getTotalStoredBlocks() { return totalStoredBlocks; }
-    public long getTotalStoredFluidsMb() { return totalStoredFluidsMb; }
-    public long getTotalPendingBlocks() { return totalPendingBlocks; }
-    public long getTotalPendingFluidsMb() { return totalPendingFluidsMb; }
+    public BigInteger getTotalStoredBlocks() { return totalStoredBlocks; }
+    public BigInteger getTotalStoredFluids() { return totalStoredFluids; }
+    public BigInteger getTotalPendingBlocks() { return totalPendingBlocks; }
+    public BigInteger getTotalPendingFluids() { return totalPendingFluids; }
     public long getEnergyStored() { return energyStorage.getEnergyStored(); }
     public long getMaxEnergyStored() { return energyStorage.getMaxEnergyStored(); }
     public void setEnergyFull() {
         energyStorage.setEnergy(ENERGY_CAPACITY);
         sync();
     }
-    public Map<Block, Long> getStoredBlocks() { return storedBlocks; }
-    public Map<Fluid, Long> getStoredFluidsMb() { return storedFluidsMb; }
+    public Map<Block, BigInteger> getStoredBlocks() { return storedBlocks; }
+    public Map<Fluid, BigInteger> getStoredFluids() { return storedFluids; }
 
-    public long totalStoredUnits() {
-        return safeAddLong(totalStoredBlocks, totalStoredFluidsMb / MB_PER_SOURCE);
+    public BigInteger totalStoredUnits() {
+        return totalStoredBlocks.add(totalStoredFluids);
     }
 
     // --- Capability（Forge Energy: 充電専用、内部 Long.MAX_VALUE） ---
@@ -920,10 +922,11 @@ public class ControllerBlockEntity extends BlockEntity {
         tag.putBoolean("Overflow", storageOverflow);
         tag.putString("StorageCap", cachedStorageCap.toString());
         tag.putLong("StorageIo", cachedStorageIo);
-        tag.putLong("TotalStoredBlocks", totalStoredBlocks);
-        tag.putLong("TotalStoredFluidsMb", totalStoredFluidsMb);
-        tag.putLong("TotalPendingBlocks", totalPendingBlocks);
-        tag.putLong("TotalPendingFluidsMb", totalPendingFluidsMb);
+        tag.putString("TotalStoredBlocks", totalStoredBlocks.toString());
+        tag.putString("TotalStoredFluids", totalStoredFluids.toString());
+        tag.putString("TotalPendingBlocks", totalPendingBlocks.toString());
+        tag.putString("TotalPendingFluids", totalPendingFluids.toString());
+        tag.putBoolean("FluidsAsSources", true);
         energyStorage.save(tag);
     }
 
@@ -935,23 +938,23 @@ public class ControllerBlockEntity extends BlockEntity {
 
         CompoundTag topBlocks = new CompoundTag();
         storedBlocks.entrySet().stream()
-                .filter(e -> e.getValue() > 0L)
-                .sorted((a, b) -> Long.compare(b.getValue(), a.getValue()))
+                .filter(e -> e.getValue().signum() > 0)
+                .sorted((a, b) -> b.getValue().compareTo(a.getValue()))
                 .limit(MAX_SYNC_BLOCKS)
                 .forEach(e -> {
                     ResourceLocation key = ForgeRegistries.BLOCKS.getKey(e.getKey());
-                    if (key != null) topBlocks.putLong(key.toString(), e.getValue());
+                    if (key != null) topBlocks.putString(key.toString(), e.getValue().toString());
                 });
         tag.put("TopStored", topBlocks);
 
         CompoundTag topFluids = new CompoundTag();
-        storedFluidsMb.entrySet().stream()
-                .filter(e -> e.getValue() > 0L)
-                .sorted((a, b) -> Long.compare(b.getValue(), a.getValue()))
+        storedFluids.entrySet().stream()
+                .filter(e -> e.getValue().signum() > 0)
+                .sorted((a, b) -> b.getValue().compareTo(a.getValue()))
                 .limit(MAX_SYNC_FLUIDS)
                 .forEach(e -> {
                     ResourceLocation key = ForgeRegistries.FLUIDS.getKey(e.getKey());
-                    if (key != null) topFluids.putLong(key.toString(), e.getValue());
+                    if (key != null) topFluids.putString(key.toString(), e.getValue().toString());
                 });
         tag.put("TopFluids", topFluids);
         return tag;
@@ -969,9 +972,9 @@ public class ControllerBlockEntity extends BlockEntity {
         writeCommonState(tag);
 
         tag.put("StoredBlocks", serializeBlockMap(storedBlocks));
-        tag.put("StoredFluids", serializeFluidMap(storedFluidsMb));
+        tag.put("StoredFluids", serializeFluidMap(storedFluids));
         tag.put("PendingBlocks", serializeBlockMap(pendingBlocks));
-        tag.put("PendingFluids", serializeFluidMap(pendingFluidsMb));
+        tag.put("PendingFluids", serializeFluidMap(pendingFluids));
 
         ListTag shreddedList = new ListTag();
         for (ItemStack s : pendingShredded) {
@@ -1016,10 +1019,15 @@ public class ControllerBlockEntity extends BlockEntity {
             cachedStorageCap = BigInteger.valueOf(Math.max(0L, tag.getLong("StorageCap")));
         }
         cachedStorageIo = tag.getLong("StorageIo");
-        totalStoredBlocks = tag.getLong("TotalStoredBlocks");
-        totalStoredFluidsMb = tag.getLong("TotalStoredFluidsMb");
-        totalPendingBlocks = tag.getLong("TotalPendingBlocks");
-        totalPendingFluidsMb = tag.getLong("TotalPendingFluidsMb");
+        boolean fluidsAsSources = tag.getBoolean("FluidsAsSources");
+        totalStoredBlocks = readBigInt(tag, "TotalStoredBlocks");
+        totalStoredFluids = fluidsAsSources
+                ? readBigInt(tag, "TotalStoredFluids")
+                : readBigInt(tag, "TotalStoredFluidsMb").divide(BigInteger.valueOf(MB_PER_SOURCE));
+        totalPendingBlocks = readBigInt(tag, "TotalPendingBlocks");
+        totalPendingFluids = fluidsAsSources
+                ? readBigInt(tag, "TotalPendingFluids")
+                : readBigInt(tag, "TotalPendingFluidsMb").divide(BigInteger.valueOf(MB_PER_SOURCE));
         energyStorage.load(tag);
 
         if (tag.contains("CanStart")) {
@@ -1038,13 +1046,13 @@ public class ControllerBlockEntity extends BlockEntity {
         }
 
         if (tag.contains("StoredFluids")) {
-            storedFluidsMb.clear();
-            deserializeFluidMap(tag.getCompound("StoredFluids"), storedFluidsMb);
-            totalStoredFluidsMb = sumValues(storedFluidsMb);
+            storedFluids.clear();
+            deserializeFluidMap(tag.getCompound("StoredFluids"), storedFluids, fluidsAsSources);
+            totalStoredFluids = sumValues(storedFluids);
             fluidListDirty = true;
         } else if (tag.contains("TopFluids")) {
-            storedFluidsMb.clear();
-            deserializeFluidMap(tag.getCompound("TopFluids"), storedFluidsMb);
+            storedFluids.clear();
+            deserializeFluidMap(tag.getCompound("TopFluids"), storedFluids, fluidsAsSources);
             fluidListDirty = true;
         }
 
@@ -1055,9 +1063,9 @@ public class ControllerBlockEntity extends BlockEntity {
         }
 
         if (tag.contains("PendingFluids")) {
-            pendingFluidsMb.clear();
-            deserializeFluidMap(tag.getCompound("PendingFluids"), pendingFluidsMb);
-            totalPendingFluidsMb = sumValues(pendingFluidsMb);
+            pendingFluids.clear();
+            deserializeFluidMap(tag.getCompound("PendingFluids"), pendingFluids, fluidsAsSources);
+            totalPendingFluids = sumValues(pendingFluids);
         }
 
         if (tag.contains("PendingShredded")) {
@@ -1070,64 +1078,84 @@ public class ControllerBlockEntity extends BlockEntity {
         }
     }
 
-    private static CompoundTag serializeBlockMap(Map<Block, Long> map) {
+    private static BigInteger readBigInt(CompoundTag tag, String key) {
+        if (!tag.contains(key)) return BigInteger.ZERO;
+        if (tag.getTagType(key) == Tag.TAG_STRING) {
+            try {
+                BigInteger v = new BigInteger(tag.getString(key));
+                return v.signum() > 0 ? v : BigInteger.ZERO;
+            } catch (NumberFormatException e) {
+                return BigInteger.ZERO;
+            }
+        }
+        return BigInteger.valueOf(Math.max(0L, tag.getLong(key)));
+    }
+
+    private static BigInteger readBigIntEntry(CompoundTag in, String key) {
+        if (in.getTagType(key) == Tag.TAG_STRING) {
+            try {
+                BigInteger v = new BigInteger(in.getString(key));
+                return v.signum() > 0 ? v : BigInteger.ZERO;
+            } catch (NumberFormatException e) {
+                return BigInteger.ZERO;
+            }
+        }
+        return BigInteger.valueOf(Math.max(0L, in.getLong(key)));
+    }
+
+    private static CompoundTag serializeBlockMap(Map<Block, BigInteger> map) {
         CompoundTag out = new CompoundTag();
-        for (Map.Entry<Block, Long> e : map.entrySet()) {
-            if (e.getValue() <= 0L) continue;
+        for (Map.Entry<Block, BigInteger> e : map.entrySet()) {
+            if (e.getValue().signum() <= 0) continue;
             ResourceLocation key = ForgeRegistries.BLOCKS.getKey(e.getKey());
-            if (key != null) out.putLong(key.toString(), e.getValue());
+            if (key != null) out.putString(key.toString(), e.getValue().toString());
         }
         return out;
     }
 
-    private static void deserializeBlockMap(CompoundTag in, Map<Block, Long> out) {
+    private static void deserializeBlockMap(CompoundTag in, Map<Block, BigInteger> out) {
         for (String key : in.getAllKeys()) {
             ResourceLocation rl = ResourceLocation.tryParse(key);
             Block b = rl != null ? ForgeRegistries.BLOCKS.getValue(rl) : null;
             if (b != null) {
-                long v = in.getLong(key);
-                if (v > 0L) out.put(b, v);
+                BigInteger v = readBigIntEntry(in, key);
+                if (v.signum() > 0) out.put(b, v);
             }
         }
     }
 
-    private static CompoundTag serializeFluidMap(Map<Fluid, Long> map) {
+    private static CompoundTag serializeFluidMap(Map<Fluid, BigInteger> map) {
         CompoundTag out = new CompoundTag();
-        for (Map.Entry<Fluid, Long> e : map.entrySet()) {
-            if (e.getValue() <= 0L) continue;
+        for (Map.Entry<Fluid, BigInteger> e : map.entrySet()) {
+            if (e.getValue().signum() <= 0) continue;
             ResourceLocation key = ForgeRegistries.FLUIDS.getKey(e.getKey());
-            if (key != null) out.putLong(key.toString(), e.getValue());
+            if (key != null) out.putString(key.toString(), e.getValue().toString());
         }
         return out;
     }
 
-    private static void deserializeFluidMap(CompoundTag in, Map<Fluid, Long> out) {
+    private static void deserializeFluidMap(CompoundTag in, Map<Fluid, BigInteger> out, boolean asSources) {
+        BigInteger div = BigInteger.valueOf(MB_PER_SOURCE);
         for (String key : in.getAllKeys()) {
             ResourceLocation rl = ResourceLocation.tryParse(key);
             Fluid f = rl != null ? ForgeRegistries.FLUIDS.getValue(rl) : null;
             if (f != null) {
-                long v = in.getLong(key);
-                if (v > 0L) out.put(f, v);
+                BigInteger v = readBigIntEntry(in, key);
+                if (!asSources) {
+                    v = v.divide(div);
+                }
+                if (v.signum() > 0) out.put(f, v);
             }
         }
     }
 
-    private static long sumValues(Map<?, Long> map) {
-        long total = 0L;
-        for (long v : map.values()) {
-            total = safeAddLong(total, v);
+    private static BigInteger sumValues(Map<?, BigInteger> map) {
+        BigInteger total = BigInteger.ZERO;
+        for (BigInteger v : map.values()) {
+            if (v != null && v.signum() > 0) {
+                total = total.add(v);
+            }
         }
         return total;
-    }
-
-    private static long safeAddLong(long a, long b) {
-        long sum = a + b;
-        return sum < 0L ? Long.MAX_VALUE : sum;
-    }
-
-    private static long safeMulLong(long a, long b) {
-        if (a <= 0L || b <= 0L) return 0L;
-        if (a > Long.MAX_VALUE / b) return Long.MAX_VALUE;
-        return a * b;
     }
 }

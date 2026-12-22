@@ -21,15 +21,19 @@ import net.minecraftforge.items.ItemHandlerHelper;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.math.BigInteger;
 import java.util.List;
 import java.util.Map;
 
 /**
  * Export Bus（F/D/C 位置）。
- * 取り出し専用で、アイテム・液体ともに 1 回あたり最大 Integer.MAX_VALUE まで搬出できる。
+ * 取り出し専用で、アイテムは最大 Integer.MAX_VALUE、液体は 1000mB 区切り（最大 2,147,483,000 mB）で搬出する。
  * 隣接する外部コンテナ（IItemHandler / IFluidHandler）への自動押し出しにも対応（右クリックで ON/OFF 可）。
  */
 public class ExportBusBlockEntity extends BlockEntity {
+
+    private static final BigInteger INT_MAX_BIG = BigInteger.valueOf(Integer.MAX_VALUE);
+    private static final BigInteger MAX_FLUID_SOURCES_BIG = BigInteger.valueOf(ControllerBlockEntity.MAX_EXPORT_FLUID_SOURCES);
 
     @Nullable
     private BlockPos controllerPos;
@@ -46,13 +50,13 @@ public class ExportBusBlockEntity extends BlockEntity {
         public @NotNull ItemStack getStackInSlot(int slot) {
             ControllerBlockEntity ctrl = getController();
             if (ctrl == null) return ItemStack.EMPTY;
-            List<Map.Entry<Block, Long>> entries = ctrl.getStoredBlockList();
+            List<Map.Entry<Block, BigInteger>> entries = ctrl.getStoredBlockList();
             if (slot < 0 || slot >= entries.size()) return ItemStack.EMPTY;
-            Map.Entry<Block, Long> e = entries.get(slot);
+            Map.Entry<Block, BigInteger> e = entries.get(slot);
             Item item = e.getKey().asItem();
             if (item == Items.AIR) return ItemStack.EMPTY;
-            int count = (int) Math.min(Integer.MAX_VALUE, e.getValue());
-            return new ItemStack(item, count);
+            int count = e.getValue().min(INT_MAX_BIG).intValue();
+            return count > 0 ? new ItemStack(item, count) : ItemStack.EMPTY;
         }
 
         @Override
@@ -65,7 +69,7 @@ public class ExportBusBlockEntity extends BlockEntity {
             if (amount <= 0) return ItemStack.EMPTY;
             ControllerBlockEntity ctrl = getController();
             if (ctrl == null) return ItemStack.EMPTY;
-            List<Map.Entry<Block, Long>> entries = ctrl.getStoredBlockList();
+            List<Map.Entry<Block, BigInteger>> entries = ctrl.getStoredBlockList();
             if (slot < 0 || slot >= entries.size()) return ItemStack.EMPTY;
             Block block = entries.get(slot).getKey();
             return ctrl.extractBlock(block, amount, simulate);
@@ -93,16 +97,16 @@ public class ExportBusBlockEntity extends BlockEntity {
         public @NotNull FluidStack getFluidInTank(int tank) {
             ControllerBlockEntity ctrl = getController();
             if (ctrl == null) return FluidStack.EMPTY;
-            List<Map.Entry<Fluid, Long>> entries = ctrl.getStoredFluidList();
+            List<Map.Entry<Fluid, BigInteger>> entries = ctrl.getStoredFluidList();
             if (tank < 0 || tank >= entries.size()) return FluidStack.EMPTY;
-            Map.Entry<Fluid, Long> e = entries.get(tank);
-            int mb = (int) Math.min(Integer.MAX_VALUE, e.getValue());
-            return mb > 0 ? new FluidStack(e.getKey(), mb) : FluidStack.EMPTY;
+            Map.Entry<Fluid, BigInteger> e = entries.get(tank);
+            int sources = e.getValue().min(MAX_FLUID_SOURCES_BIG).intValue();
+            return sources > 0 ? new FluidStack(e.getKey(), sources * ControllerBlockEntity.MB_PER_SOURCE) : FluidStack.EMPTY;
         }
 
         @Override
         public int getTankCapacity(int tank) {
-            return Integer.MAX_VALUE;
+            return ControllerBlockEntity.MAX_EXPORT_FLUID_SOURCES * ControllerBlockEntity.MB_PER_SOURCE;
         }
 
         @Override
@@ -125,10 +129,10 @@ public class ExportBusBlockEntity extends BlockEntity {
 
         @Override
         public @NotNull FluidStack drain(int maxDrain, FluidAction action) {
-            if (maxDrain <= 0) return FluidStack.EMPTY;
+            if (maxDrain < ControllerBlockEntity.MB_PER_SOURCE) return FluidStack.EMPTY;
             ControllerBlockEntity ctrl = getController();
             if (ctrl == null) return FluidStack.EMPTY;
-            List<Map.Entry<Fluid, Long>> entries = ctrl.getStoredFluidList();
+            List<Map.Entry<Fluid, BigInteger>> entries = ctrl.getStoredFluidList();
             if (entries.isEmpty()) return FluidStack.EMPTY;
             return ctrl.extractFluid(entries.get(0).getKey(), maxDrain, action.simulate());
         }
@@ -203,7 +207,7 @@ public class ExportBusBlockEntity extends BlockEntity {
                 });
             }
 
-            // 液体押し出し（最大 Integer.MAX_VALUE mB）
+            // 液体押し出し（1000mB 区切りで最大 2,147,483,000 mB）
             if (!ctrl.getStoredFluidList().isEmpty()) {
                 neighbor.getCapability(ForgeCapabilities.FLUID_HANDLER, dir.getOpposite()).ifPresent(handler -> {
                     be.pushFluidsTo(ctrl, handler);
@@ -213,15 +217,15 @@ public class ExportBusBlockEntity extends BlockEntity {
     }
 
     private void pushItemsTo(ControllerBlockEntity ctrl, IItemHandler target) {
-        List<Map.Entry<Block, Long>> entries = ctrl.getStoredBlockList();
-        for (Map.Entry<Block, Long> e : entries) {
+        List<Map.Entry<Block, BigInteger>> entries = ctrl.getStoredBlockList();
+        for (Map.Entry<Block, BigInteger> e : entries) {
             Block block = e.getKey();
-            long available = e.getValue();
-            if (available <= 0) continue;
+            BigInteger available = e.getValue();
+            if (available.signum() <= 0) continue;
             Item item = block.asItem();
             if (item == Items.AIR) continue;
 
-            int toTry = (int) Math.min(Integer.MAX_VALUE, available);
+            int toTry = available.min(INT_MAX_BIG).intValue();
             ItemStack simStack = new ItemStack(item, toTry);
             ItemStack leftover = ItemHandlerHelper.insertItemStacked(target, simStack, true);
             int accepted = toTry - leftover.getCount();
@@ -235,17 +239,20 @@ public class ExportBusBlockEntity extends BlockEntity {
     }
 
     private void pushFluidsTo(ControllerBlockEntity ctrl, IFluidHandler target) {
-        List<Map.Entry<Fluid, Long>> entries = ctrl.getStoredFluidList();
-        for (Map.Entry<Fluid, Long> e : entries) {
+        List<Map.Entry<Fluid, BigInteger>> entries = ctrl.getStoredFluidList();
+        for (Map.Entry<Fluid, BigInteger> e : entries) {
             Fluid fluid = e.getKey();
-            long mbAvailable = e.getValue();
-            if (mbAvailable <= 0) continue;
+            BigInteger availableSources = e.getValue();
+            if (availableSources.signum() <= 0) continue;
 
-            int toTry = (int) Math.min(Integer.MAX_VALUE, mbAvailable);
-            FluidStack probe = new FluidStack(fluid, toTry);
-            int accepted = target.fill(probe, IFluidHandler.FluidAction.SIMULATE);
-            if (accepted > 0) {
-                FluidStack drained = ctrl.extractFluid(fluid, accepted, false);
+            int trySources = availableSources.min(MAX_FLUID_SOURCES_BIG).intValue();
+            int tryMb = trySources * ControllerBlockEntity.MB_PER_SOURCE;
+            FluidStack probe = new FluidStack(fluid, tryMb);
+            int acceptedMb = target.fill(probe, IFluidHandler.FluidAction.SIMULATE);
+            // 1000mB 区切りでぴったり入る分のみ搬出して、端数ロスを完全に防ぐ
+            int acceptedSources = acceptedMb / ControllerBlockEntity.MB_PER_SOURCE;
+            if (acceptedSources > 0) {
+                FluidStack drained = ctrl.extractFluid(fluid, acceptedSources * ControllerBlockEntity.MB_PER_SOURCE, false);
                 if (!drained.isEmpty()) {
                     target.fill(drained, IFluidHandler.FluidAction.EXECUTE);
                 }

@@ -15,6 +15,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraftforge.registries.ForgeRegistries;
 
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -30,7 +31,7 @@ public class ItemTerminalScreen extends AbstractContainerScreen<ItemTerminalMenu
     private static final int GRID_X = 21;
     private static final int GRID_Y = 44;
 
-    private record Entry(boolean isFluid, Block block, Fluid fluid, long amount) {}
+    private record Entry(boolean isFluid, Block block, Fluid fluid, BigInteger amount) {}
 
     private int scrollRow = 0;
 
@@ -43,12 +44,12 @@ public class ItemTerminalScreen extends AbstractContainerScreen<ItemTerminalMenu
     private List<Entry> collectEntries(ControllerBlockEntity ctrl) {
         List<Entry> list = new ArrayList<>();
         ctrl.getStoredBlocks().entrySet().stream()
-                .filter(e -> e.getValue() > 0L)
-                .sorted(Comparator.<Map.Entry<Block, Long>>comparingLong(Map.Entry::getValue).reversed())
+                .filter(e -> e.getValue().signum() > 0)
+                .sorted(Comparator.<Map.Entry<Block, BigInteger>, BigInteger>comparing(Map.Entry::getValue).reversed())
                 .forEach(e -> list.add(new Entry(false, e.getKey(), null, e.getValue())));
-        ctrl.getStoredFluidsMb().entrySet().stream()
-                .filter(e -> e.getValue() > 0L)
-                .sorted(Comparator.<Map.Entry<Fluid, Long>>comparingLong(Map.Entry::getValue).reversed())
+        ctrl.getStoredFluids().entrySet().stream()
+                .filter(e -> e.getValue().signum() > 0)
+                .sorted(Comparator.<Map.Entry<Fluid, BigInteger>, BigInteger>comparing(Map.Entry::getValue).reversed())
                 .forEach(e -> list.add(new Entry(true, null, e.getKey(), e.getValue())));
         return list;
     }
@@ -95,9 +96,9 @@ public class ItemTerminalScreen extends AbstractContainerScreen<ItemTerminalMenu
             return;
         }
 
-        g.drawString(this.font, "Items: " + formatCompact(ctrl.getTotalStoredBlocks())
-                + " | Fluids: " + formatCompact(ctrl.getTotalStoredFluidsMb()) + "mB", 12, 18, 0xFFCCCCCC, false);
-        g.drawString(this.font, "Cap: " + formatCompact(ctrl.totalStoredUnits())
+        g.drawString(this.font, "Items: " + SimulationEngine.formatBigCompact(ctrl.getTotalStoredBlocks())
+                + " | Fluids: " + SimulationEngine.formatBigCompact(ctrl.getTotalStoredFluids()) + "B", 12, 18, 0xFFCCCCCC, false);
+        g.drawString(this.font, "Cap: " + SimulationEngine.formatBigCompact(ctrl.totalStoredUnits())
                 + " / " + SimulationEngine.formatBigCompact(ctrl.getCachedStorageCap()), 12, 29, 0xFFAAAAAA, false);
 
         List<Entry> entries = collectEntries(ctrl);
@@ -134,8 +135,10 @@ public class ItemTerminalScreen extends AbstractContainerScreen<ItemTerminalMenu
                 }
             }
 
-            // 件数ミニラベル
-            String label = e.isFluid() ? formatCompact(e.amount() / 1000) + "B" : formatCompact(e.amount());
+            // 件数ミニラベル（液体は 1ソース = 1B = 1000mB）
+            String label = e.isFluid()
+                    ? SimulationEngine.formatBigCompact(e.amount()) + "B"
+                    : SimulationEngine.formatBigCompact(e.amount());
             g.pose().pushPose();
             g.pose().translate(sx + 16, sy + 10, 200);
             g.pose().scale(0.55f, 0.55f, 1.0f);
@@ -151,20 +154,14 @@ public class ItemTerminalScreen extends AbstractContainerScreen<ItemTerminalMenu
             } else {
                 ResourceLocation key = ForgeRegistries.FLUIDS.getKey(hovered.fluid());
                 tip.add(Component.literal(key != null ? key.toString() : "Fluid"));
-                tip.add(Component.literal(hovered.amount() + " mB"));
+                BigInteger mb = hovered.amount().multiply(BigInteger.valueOf(ControllerBlockEntity.MB_PER_SOURCE));
+                tip.add(Component.literal(hovered.amount() + " B (" + mb + " mB)"));
             }
             g.renderTooltip(this.font, tip, Optional.empty(), mouseX - leftPos, mouseY - topPos);
         }
 
         g.drawString(this.font, "Scroll to browse (" + (scrollRow + 1) + ")", 21, 166, 0xFFAAAAAA, false);
         g.drawString(this.font, "Status: " + ctrl.getStatusText(), 21, 179, 0xFFCCCCCC, false);
-    }
-
-    private static String formatCompact(long n) {
-        if (n >= 1_000_000_000L) return String.format("%.1fG", n / 1_000_000_000.0);
-        if (n >= 1_000_000L) return String.format("%.1fM", n / 1_000_000.0);
-        if (n >= 1_000L) return String.format("%.1fK", n / 1_000.0);
-        return String.valueOf(n);
     }
 
     @Override

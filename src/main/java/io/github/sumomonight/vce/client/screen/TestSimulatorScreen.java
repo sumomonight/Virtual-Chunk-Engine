@@ -16,6 +16,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 
+import java.math.BigInteger;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -31,7 +32,7 @@ public class TestSimulatorScreen extends AbstractContainerScreen<TestSimulatorMe
     private static final int GRID_X_OFFSET = 172;
     private static final int GRID_Y_OFFSET = 64;
 
-    private record BlockEntry(Block block, long count) {}
+    private record BlockEntry(Block block, BigInteger count) {}
 
     private int scrollRow = 0;
 
@@ -240,8 +241,8 @@ public class TestSimulatorScreen extends AbstractContainerScreen<TestSimulatorMe
         g.pose().pushPose();
         g.pose().translate(tx, 33, 0);
         g.pose().scale(0.8f, 0.8f, 1.0f);
-        g.drawString(this.font, "Stored: " + formatCompact(be.getTotalStored()) + " / " + SimulationEngine.formatBigCompact(specs.storageCap()), 0, 0, 0xDDDDDD, false);
-        g.drawString(this.font, "IO: " + formatCompact(specs.storageIo()) + "/t  Fluid: " + formatCompact(be.getTotalFluidsStored()), 0, 10, 0xAADDFF, false);
+        g.drawString(this.font, "Stored: " + SimulationEngine.formatBigCompact(be.getTotalStored()) + " / " + SimulationEngine.formatBigCompact(specs.storageCap()), 0, 0, 0xDDDDDD, false);
+        g.drawString(this.font, "IO: " + formatCompact(specs.storageIo()) + "/t  Fluid: " + SimulationEngine.formatBigCompact(be.getTotalFluidsStored()), 0, 10, 0xAADDFF, false);
         g.drawString(this.font, "Seed: " + be.getLastUsedSeed() + "  C(" + be.getLastCenterChunkX() + "," + be.getLastCenterChunkZ() + ")", 0, 20, 0xFFE699, false);
         g.pose().popPose();
     }
@@ -270,7 +271,7 @@ public class TestSimulatorScreen extends AbstractContainerScreen<TestSimulatorMe
                 g.renderItem(new ItemStack(item), sx, sy);
             }
 
-            String qty = formatCompact(entry.count());
+            String qty = SimulationEngine.formatBigCompact(entry.count());
             g.pose().pushPose();
             g.pose().translate(sx + 16, sy + 11, 200);
             g.pose().scale(0.6f, 0.6f, 1.0f);
@@ -292,7 +293,7 @@ public class TestSimulatorScreen extends AbstractContainerScreen<TestSimulatorMe
             if (mouseX >= sx && mouseX < sx + 18 && mouseY >= sy && mouseY < sy + 18) {
                 BlockEntry entry = entries.get(idx);
                 Component name = entry.block().getName();
-                Component countLine = Component.literal(String.format("%,d", entry.count()));
+                Component countLine = Component.literal(entry.count().toString());
                 g.renderTooltip(this.font, List.of(name, countLine), Optional.empty(), mouseX, mouseY);
                 return;
             }
