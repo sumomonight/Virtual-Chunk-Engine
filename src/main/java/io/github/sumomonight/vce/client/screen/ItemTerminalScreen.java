@@ -25,9 +25,9 @@ public class ItemTerminalScreen extends AbstractContainerScreen<ItemTerminalMenu
 
     private static final int COLS = 8;
     private static final int ROWS = 6;
-    private static final int SLOT_SIZE = 20;
-    private static final int GRID_X = 12;
-    private static final int GRID_Y = 42;
+    private static final int SLOT_SIZE = 18;
+    private static final int GRID_X = 21;
+    private static final int GRID_Y = 44;
 
     private record Entry(boolean isFluid, Block block, Fluid fluid, long amount) {}
 
@@ -73,12 +73,13 @@ public class ItemTerminalScreen extends AbstractContainerScreen<ItemTerminalMenu
         g.fill(x, y, x + imageWidth, y + imageHeight, 0xFF2B2B2B);
         g.fill(x + 2, y + 2, x + imageWidth - 2, y + imageHeight - 2, 0xFF3C3F41);
 
-        // グリッド枠
+        // グリッド枠（他BlockEntityScreenと同じ 18x18 外枠 + 16x16 内側）
         for (int r = 0; r < ROWS; r++) {
             for (int c = 0; c < COLS; c++) {
                 int sx = x + GRID_X + c * SLOT_SIZE;
                 int sy = y + GRID_Y + r * SLOT_SIZE;
-                g.fill(sx, sy, sx + SLOT_SIZE - 1, sy + SLOT_SIZE - 1, 0xFF202224);
+                g.fill(sx, sy, sx + 18, sy + 18, 0xFF141517);
+                g.fill(sx + 1, sy + 1, sx + 17, sy + 17, 0xFF202224);
             }
         }
     }
@@ -111,6 +112,13 @@ public class ItemTerminalScreen extends AbstractContainerScreen<ItemTerminalMenu
             int sx = GRID_X + c * SLOT_SIZE + 1;
             int sy = GRID_Y + r * SLOT_SIZE + 1;
 
+            int mx = mouseX - leftPos;
+            int my = mouseY - topPos;
+            if (mx >= sx && mx < sx + 16 && my >= sy && my < sy + 16) {
+                g.fill(sx, sy, sx + 16, sy + 16, 0xFF3A3E44);
+                hovered = e;
+            }
+
             if (!e.isFluid()) {
                 Item item = e.block().asItem();
                 if (item != Items.AIR) {
@@ -132,12 +140,6 @@ public class ItemTerminalScreen extends AbstractContainerScreen<ItemTerminalMenu
             g.pose().scale(0.55f, 0.55f, 1.0f);
             g.drawString(this.font, label, -this.font.width(label), 0, 0xFFFFFFFF, true);
             g.pose().popPose();
-
-            int mx = mouseX - leftPos;
-            int my = mouseY - topPos;
-            if (mx >= sx - 1 && mx < sx + 18 && my >= sy - 1 && my < sy + 18) {
-                hovered = e;
-            }
         }
 
         if (hovered != null) {
@@ -153,8 +155,8 @@ public class ItemTerminalScreen extends AbstractContainerScreen<ItemTerminalMenu
             g.renderTooltip(this.font, tip, Optional.empty(), mouseX - leftPos, mouseY - topPos);
         }
 
-        g.drawString(this.font, "Scroll to browse (" + (scrollRow + 1) + ")", 12, 174, 0xFFAAAAAA, false);
-        g.drawString(this.font, "Status: " + ctrl.getStatusText(), 12, 186, 0xFFCCCCCC, false);
+        g.drawString(this.font, "Scroll to browse (" + (scrollRow + 1) + ")", 21, 166, 0xFFAAAAAA, false);
+        g.drawString(this.font, "Status: " + ctrl.getStatusText(), 21, 179, 0xFFCCCCCC, false);
     }
 
     private static String formatCompact(long n) {
