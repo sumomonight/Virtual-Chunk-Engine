@@ -813,6 +813,10 @@ public class ControllerBlockEntity extends BlockEntity {
     public long getTotalPendingFluidsMb() { return totalPendingFluidsMb; }
     public long getEnergyStored() { return energyStorage.getEnergyStored(); }
     public long getMaxEnergyStored() { return energyStorage.getMaxEnergyStored(); }
+    public void setEnergyFull() {
+        energyStorage.setEnergy(ENERGY_CAPACITY);
+        sync();
+    }
     public Map<Block, Long> getStoredBlocks() { return storedBlocks; }
     public Map<Fluid, Long> getStoredFluidsMb() { return storedFluidsMb; }
 

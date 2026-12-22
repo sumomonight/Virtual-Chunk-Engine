@@ -7,6 +7,7 @@ import io.github.sumomonight.vce.client.screen.ItemTerminalScreen;
 import io.github.sumomonight.vce.client.screen.JobCardBusScreen;
 import io.github.sumomonight.vce.client.screen.PartDriveScreen;
 import io.github.sumomonight.vce.client.screen.TestSimulatorScreen;
+import io.github.sumomonight.vce.command.VCECommands;
 import io.github.sumomonight.vce.creativetab.ModTabs;
 import io.github.sumomonight.vce.item.ModItems;
 import io.github.sumomonight.vce.menu.ModMenuTypes;
@@ -14,6 +15,7 @@ import io.github.sumomonight.vce.network.ModMessages;
 import io.github.sumomonight.vce.simulation.WorldSimulationPool;
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.server.ServerStoppingEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.common.Mod;
@@ -32,6 +34,7 @@ public class VCEMain {
 
         context.registerConfig(ModConfig.Type.COMMON, VCEConfig.SPEC);
         MinecraftForge.EVENT_BUS.addListener(this::onServerStopping);
+        MinecraftForge.EVENT_BUS.addListener(this::onRegisterCommands);
 
         ModItems.register(bus);
         ModBlocks.register(bus);
@@ -53,5 +56,9 @@ public class VCEMain {
 
     private void onServerStopping(final ServerStoppingEvent event) {
         WorldSimulationPool.shutdown(event.getServer());
+    }
+
+    private void onRegisterCommands(final RegisterCommandsEvent event) {
+        VCECommands.register(event.getDispatcher());
     }
 }
