@@ -1,5 +1,8 @@
 {
   "variants": {
-    "": { "model": "virtual_chunk_engine:block/item_terminal" }
+    "facing=north": { "model": "virtual_chunk_engine:block/item_terminal" },
+    "facing=south": { "model": "virtual_chunk_engine:block/item_terminal", "y": 180 },
+    "facing=west":  { "model": "virtual_chunk_engine:block/item_terminal", "y": 270 },
+    "facing=east":  { "model": "virtual_chunk_engine:block/item_terminal", "y": 90 }
   }
 }

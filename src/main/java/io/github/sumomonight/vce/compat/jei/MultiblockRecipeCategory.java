@@ -5,8 +5,11 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import io.github.sumomonight.vce.VCEMain;
+import io.github.sumomonight.vce.block.ControlTerminalBlock;
 import io.github.sumomonight.vce.block.ControllerBlock;
+import io.github.sumomonight.vce.block.ItemTerminalBlock;
 import io.github.sumomonight.vce.block.ModBlocks;
+import io.github.sumomonight.vce.block.PartDriveBlock;
 import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
@@ -163,9 +166,12 @@ public class MultiblockRecipeCategory implements IRecipeCategory<MultiblockStruc
     }
 
     private void renderMultiblock3D(Minecraft mc, GuiGraphics g) {
-        BlockState drive = ModBlocks.PART_DRIVE.get().defaultBlockState();
-        BlockState itemTerm = ModBlocks.ITEM_TERMINAL.get().defaultBlockState();
-        BlockState ctrlTerm = ModBlocks.CONTROL_TERMINAL.get().defaultBlockState();
+        BlockState drive = ModBlocks.PART_DRIVE.get().defaultBlockState()
+                .setValue(PartDriveBlock.FACING, Direction.SOUTH);
+        BlockState itemTerm = ModBlocks.ITEM_TERMINAL.get().defaultBlockState()
+                .setValue(ItemTerminalBlock.FACING, Direction.SOUTH);
+        BlockState ctrlTerm = ModBlocks.CONTROL_TERMINAL.get().defaultBlockState()
+                .setValue(ControlTerminalBlock.FACING, Direction.SOUTH);
         BlockState jobBus = ModBlocks.JOB_CARD_BUS.get().defaultBlockState();
         BlockState exportBus = ModBlocks.EXPORT_BUS.get().defaultBlockState();
         BlockState controller = ModBlocks.CONTROLLER.get().defaultBlockState()

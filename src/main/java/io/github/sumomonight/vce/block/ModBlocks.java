@@ -28,13 +28,13 @@ public class ModBlocks {
             () -> new ControllerBlock(machineProps()));
 
     public static final RegistryObject<Block> PART_DRIVE = registerBlock("part_drive",
-            () -> new PartDriveBlock(machineProps()));
+            () -> new PartDriveBlock(machineProps().noOcclusion()));
 
     public static final RegistryObject<Block> ITEM_TERMINAL = registerBlock("item_terminal",
-            () -> new ItemTerminalBlock(machineProps()));
+            () -> new ItemTerminalBlock(machineProps().noOcclusion()));
 
     public static final RegistryObject<Block> CONTROL_TERMINAL = registerBlock("control_terminal",
-            () -> new ControlTerminalBlock(machineProps()));
+            () -> new ControlTerminalBlock(machineProps().noOcclusion()));
 
     public static final RegistryObject<Block> JOB_CARD_BUS = registerBlock("job_card_bus",
             () -> new JobCardBusBlock(machineProps()));
