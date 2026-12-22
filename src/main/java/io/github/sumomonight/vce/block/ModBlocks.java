@@ -42,6 +42,9 @@ public class ModBlocks {
     public static final RegistryObject<Block> EXPORT_BUS = registerBlock("export_bus",
             () -> new ExportBusBlock(machineProps()));
 
+    public static final RegistryObject<Block> PRINTER = registerBlock("printer",
+            () -> new PrinterBlock(machineProps()));
+
     private static BlockBehaviour.Properties machineProps() {
         return BlockBehaviour.Properties.of()
                 .mapColor(MapColor.METAL)

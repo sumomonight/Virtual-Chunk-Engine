@@ -6,6 +6,7 @@ import io.github.sumomonight.vce.client.screen.ControlTerminalScreen;
 import io.github.sumomonight.vce.client.screen.ItemTerminalScreen;
 import io.github.sumomonight.vce.client.screen.JobCardBusScreen;
 import io.github.sumomonight.vce.client.screen.PartDriveScreen;
+import io.github.sumomonight.vce.client.screen.PrinterScreen;
 import io.github.sumomonight.vce.client.screen.TestSimulatorScreen;
 import io.github.sumomonight.vce.command.VCECommands;
 import io.github.sumomonight.vce.creativetab.ModTabs;
@@ -51,6 +52,7 @@ public class VCEMain {
             MenuScreens.register(ModMenuTypes.JOB_CARD_BUS_MENU.get(), JobCardBusScreen::new);
             MenuScreens.register(ModMenuTypes.ITEM_TERMINAL_MENU.get(), ItemTerminalScreen::new);
             MenuScreens.register(ModMenuTypes.CONTROL_TERMINAL_MENU.get(), ControlTerminalScreen::new);
+            MenuScreens.register(ModMenuTypes.PRINTER_MENU.get(), PrinterScreen::new);
         });
     }
 

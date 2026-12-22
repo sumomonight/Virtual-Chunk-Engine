@@ -32,6 +32,10 @@ public class ModMenuTypes {
             MENUS.register("control_terminal_menu",
                     () -> IForgeMenuType.create(ControlTerminalMenu::new));
 
+    public static final RegistryObject<MenuType<PrinterMenu>> PRINTER_MENU =
+            MENUS.register("printer_menu",
+                    () -> IForgeMenuType.create(PrinterMenu::new));
+
     public static void register(IEventBus bus) {
         MENUS.register(bus);
     }

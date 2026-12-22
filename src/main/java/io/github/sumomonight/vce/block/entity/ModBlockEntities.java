@@ -61,6 +61,13 @@ public class ModBlockEntities {
                             ModBlocks.EXPORT_BUS.get()
                     ).build(null));
 
+    public static final RegistryObject<BlockEntityType<PrinterBlockEntity>> PRINTER =
+            BLOCK_ENTITIES.register("printer",
+                    () -> BlockEntityType.Builder.of(
+                            PrinterBlockEntity::new,
+                            ModBlocks.PRINTER.get()
+                    ).build(null));
+
     public static void register(IEventBus eventBus) {
         BLOCK_ENTITIES.register(eventBus);
     }

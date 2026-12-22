@@ -29,6 +29,12 @@ public class ModMessages {
                 .decoder(WriteJobCardPacket::decode)
                 .consumerMainThread(WriteJobCardPacket::handle)
                 .add();
+
+        INSTANCE.messageBuilder(SetPrinterConfigPacket.class, packetId++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(SetPrinterConfigPacket::encode)
+                .decoder(SetPrinterConfigPacket::decode)
+                .consumerMainThread(SetPrinterConfigPacket::handle)
+                .add();
     }
 
     public static void sendToServer(Object message) {

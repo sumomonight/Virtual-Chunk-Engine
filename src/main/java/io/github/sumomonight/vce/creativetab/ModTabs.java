@@ -30,6 +30,7 @@ public class ModTabs {
                                 output.accept(ModBlocks.CONTROL_TERMINAL.get());
                                 output.accept(ModBlocks.JOB_CARD_BUS.get());
                                 output.accept(ModBlocks.EXPORT_BUS.get());
+                                output.accept(ModBlocks.PRINTER.get());
 
                                 // カード類
                                 output.accept(ModItems.JOB_CARD.get());
