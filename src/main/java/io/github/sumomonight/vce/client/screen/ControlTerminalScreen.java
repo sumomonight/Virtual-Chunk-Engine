@@ -17,7 +17,7 @@ public class ControlTerminalScreen extends AbstractContainerScreen<ControlTermin
     public ControlTerminalScreen(ControlTerminalMenu menu, Inventory inv, Component title) {
         super(menu, inv, title);
         this.imageWidth = 220;
-        this.imageHeight = 160;
+        this.imageHeight = 166;
     }
 
     private void sendBtn(int id) {
@@ -33,11 +33,11 @@ public class ControlTerminalScreen extends AbstractContainerScreen<ControlTermin
         int y = topPos;
 
         startBtn = addRenderableWidget(Button.builder(Component.literal("START"), b -> sendBtn(ControlTerminalMenu.BTN_START))
-                .bounds(x + 12, y + 114, 62, 20).build());
+                .bounds(x + 12, y + 118, 62, 20).build());
         stopBtn = addRenderableWidget(Button.builder(Component.literal("STOP"), b -> sendBtn(ControlTerminalMenu.BTN_STOP))
-                .bounds(x + 79, y + 114, 62, 20).build());
+                .bounds(x + 79, y + 118, 62, 20).build());
         autoBtn = addRenderableWidget(Button.builder(Component.literal("AUTO: OFF"), b -> sendBtn(ControlTerminalMenu.BTN_TOGGLE_AUTO))
-                .bounds(x + 146, y + 114, 62, 20).build());
+                .bounds(x + 146, y + 118, 62, 20).build());
     }
 
     @Override
@@ -68,10 +68,10 @@ public class ControlTerminalScreen extends AbstractContainerScreen<ControlTermin
         // 進捗バー
         ControllerBlockEntity ctrl = menu.blockEntity.getController();
         int pct = ctrl != null ? ctrl.getProgressPercent() : 0;
-        g.fill(x + 12, y + 96, x + imageWidth - 12, y + 106, 0xFF1A1C1E);
+        g.fill(x + 12, y + 102, x + imageWidth - 12, y + 112, 0xFF1A1C1E);
         if (pct > 0) {
             int barW = (imageWidth - 26) * Math.min(100, pct) / 100;
-            g.fill(x + 13, y + 97, x + 13 + barW, y + 105, 0xFF4CAF50);
+            g.fill(x + 13, y + 103, x + 13 + barW, y + 111, 0xFF4CAF50);
         }
     }
 
@@ -86,13 +86,17 @@ public class ControlTerminalScreen extends AbstractContainerScreen<ControlTermin
             return;
         }
 
-        g.drawString(this.font, "Status: " + ctrl.getStatusText(), 12, 22, 0xFF88FF88, false);
-        g.drawString(this.font, "Seed: " + ctrl.getLastUsedSeed(), 12, 36, 0xFFCCCCCC, false);
-        g.drawString(this.font, "Center: (" + ctrl.getLastCenterChunkX() + ", " + ctrl.getLastCenterChunkZ() + ")", 12, 48, 0xFFCCCCCC, false);
-        g.drawString(this.font, "FE: " + formatFe(ctrl.getEnergyStored()) + " / " + formatFe(ctrl.getMaxEnergyStored()), 12, 62, 0xFFFFDD66, false);
-        g.drawString(this.font, "Draw: " + formatFe(ctrl.getCurrentFePerTick()) + " FE/t | Elapsed: " + ctrl.getLastElapsedMs() + "ms", 12, 74, 0xFFAAAAAA, false);
-        g.drawString(this.font, "Progress: " + ctrl.getProgressPercent() + "%", 12, 85, 0xFFDDDDDD, false);
-        g.drawString(this.font, "Drive Lock: " + (ctrl.isDriveLocked() ? "LOCKED" : "OPEN"), 12, 142,
+        int dispSide = ctrl.isBusy() && ctrl.getSimSide() > 0 ? ctrl.getSimSide() : ctrl.getPreviewSide();
+        long dispDraw = ctrl.isBusy() ? ctrl.getCurrentFePerTick() : ctrl.getPreviewFePerTick();
+
+        g.drawString(this.font, "Status: " + ctrl.getStatusText(), 12, 21, 0xFF88FF88, false);
+        g.drawString(this.font, "Area: " + dispSide + "x" + dispSide + " (" + (dispSide * dispSide) + " chunks)", 12, 33, 0xFF88CCFF, false);
+        g.drawString(this.font, "Seed: " + ctrl.getLastUsedSeed(), 12, 45, 0xFFCCCCCC, false);
+        g.drawString(this.font, "Center: (" + ctrl.getLastCenterChunkX() + ", " + ctrl.getLastCenterChunkZ() + ")", 12, 56, 0xFFCCCCCC, false);
+        g.drawString(this.font, "FE: " + formatFe(ctrl.getEnergyStored()) + " / " + formatFe(ctrl.getMaxEnergyStored()), 12, 68, 0xFFFFDD66, false);
+        g.drawString(this.font, "Draw: " + formatFe(dispDraw) + " FE/t | Elapsed: " + ctrl.getLastElapsedMs() + "ms", 12, 80, 0xFFAAAAAA, false);
+        g.drawString(this.font, "Progress: " + ctrl.getProgressPercent() + "%", 12, 91, 0xFFDDDDDD, false);
+        g.drawString(this.font, "Drive Lock: " + (ctrl.isDriveLocked() ? "LOCKED" : "OPEN"), 12, 146,
                 ctrl.isDriveLocked() ? 0xFFFF6666 : 0xFF88CCFF, false);
     }
 

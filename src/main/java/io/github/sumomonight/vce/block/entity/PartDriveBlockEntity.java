@@ -64,6 +64,11 @@ public class PartDriveBlockEntity extends BlockEntity implements MenuProvider {
 
         @Override
         protected void onContentsChanged(int slot) {
+            if (level != null && !level.isClientSide && controllerPos != null) {
+                if (level.getBlockEntity(controllerPos) instanceof ControllerBlockEntity ctrl) {
+                    ctrl.onDriveChanged();
+                }
+            }
             sync();
         }
     };

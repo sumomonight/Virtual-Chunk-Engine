@@ -111,8 +111,10 @@ public class ControllerBlockEntity extends BlockEntity {
     private int lastCenterChunkX = 0;
     private int lastCenterChunkZ = 0;
     private int simSide = 0;
+    private int previewSide = 1;
     private int progressPercent = 0;
     private long currentFePerTick = 0L;
+    private long previewFePerTick = 0L;
     private long cachedTotalWatt = 0L;
     private boolean storageOverflow = false;
     private long cachedStorageCap = 0L;
@@ -155,6 +157,29 @@ public class ControllerBlockEntity extends BlockEntity {
     public void onComponentChanged() {
         if (level == null || level.isClientSide) return;
         revalidateStructure();
+    }
+
+    /** PartDrive の中身が変更されたときに範囲・容量・予定消費電力を再計算して同期する */
+    public void onDriveChanged() {
+        if (level == null || level.isClientSide) return;
+        refreshPreviewSpecs();
+        sync();
+    }
+
+    private void refreshPreviewSpecs() {
+        PartDriveBlockEntity drive = getDrive();
+        if (drive == null) {
+            previewSide = 1;
+            previewFePerTick = 0L;
+            cachedStorageCap = 0L;
+            cachedStorageIo = 0L;
+            return;
+        }
+        SimulationEngine.Specs specs = SimulationEngine.computeSpecs(drive.getAllParts());
+        previewSide = SimulationEngine.computeSide(specs);
+        previewFePerTick = VceEnergy.calculateConsumption(specs.totalWatt());
+        cachedStorageCap = specs.storageCap();
+        cachedStorageIo = specs.storageIo();
     }
 
     private void revalidateStructure() {
@@ -242,6 +267,7 @@ public class ControllerBlockEntity extends BlockEntity {
             memberPositions.add(exportBusPos);
 
             bindAllMembers();
+            refreshPreviewSpecs();
             updateDriveLock();
             if (!isBusy() && "UNFORMED".equals(statusText)) {
                 statusText = "IDLE";
@@ -803,8 +829,10 @@ public class ControllerBlockEntity extends BlockEntity {
     public int getLastCenterChunkX() { return lastCenterChunkX; }
     public int getLastCenterChunkZ() { return lastCenterChunkZ; }
     public int getSimSide() { return simSide; }
+    public int getPreviewSide() { return previewSide; }
     public int getProgressPercent() { return progressPercent; }
     public long getCurrentFePerTick() { return currentFePerTick; }
+    public long getPreviewFePerTick() { return previewFePerTick; }
     public boolean isStorageOverflow() { return storageOverflow; }
     public long getCachedStorageCap() { return cachedStorageCap; }
     public long getTotalStoredBlocks() { return totalStoredBlocks; }
@@ -881,8 +909,10 @@ public class ControllerBlockEntity extends BlockEntity {
         tag.putInt("LastCenterX", lastCenterChunkX);
         tag.putInt("LastCenterZ", lastCenterChunkZ);
         tag.putInt("SimSide", simSide);
+        tag.putInt("PreviewSide", previewSide);
         tag.putInt("Progress", progressPercent);
         tag.putLong("FePerTick", currentFePerTick);
+        tag.putLong("PreviewFePerTick", previewFePerTick);
         tag.putLong("TotalWatt", cachedTotalWatt);
         tag.putBoolean("Overflow", storageOverflow);
         tag.putLong("StorageCap", cachedStorageCap);
@@ -967,8 +997,10 @@ public class ControllerBlockEntity extends BlockEntity {
         lastCenterChunkX = tag.getInt("LastCenterX");
         lastCenterChunkZ = tag.getInt("LastCenterZ");
         simSide = tag.getInt("SimSide");
+        previewSide = tag.contains("PreviewSide") ? Math.max(1, tag.getInt("PreviewSide")) : 1;
         progressPercent = tag.getInt("Progress");
         currentFePerTick = tag.getLong("FePerTick");
+        previewFePerTick = tag.getLong("PreviewFePerTick");
         cachedTotalWatt = tag.getLong("TotalWatt");
         storageOverflow = tag.getBoolean("Overflow");
         cachedStorageCap = tag.getLong("StorageCap");
