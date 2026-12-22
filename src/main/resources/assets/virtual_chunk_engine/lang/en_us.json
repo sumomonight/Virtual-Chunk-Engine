@@ -5,5 +5,36 @@
   "block.virtual_chunk_engine.control_terminal": "Control Terminal",
   "block.virtual_chunk_engine.job_card_bus": "JobCard Bus",
   "block.virtual_chunk_engine.export_bus": "Export Bus",
-  "block.virtual_chunk_engine.printer": "JobCard Printer"
+  "block.virtual_chunk_engine.printer": "JobCard Printer",
+
+  "jei.virtual_chunk_engine.multiblock.title": "VCE Multiblock",
+  "jei.virtual_chunk_engine.multiblock.front": "Front View (3x2x1, NSWE)",
+  "jei.virtual_chunk_engine.multiblock.swap": "* C / D / F can be swapped",
+  "jei.virtual_chunk_engine.multiblock.note": "Blocks cannot be shared",
+
+  "jei.virtual_chunk_engine.info.controller.1": "Core block of the 3x2x1 Virtual Chunk Engine multiblock. Faces N/S/W/E horizontally.",
+  "jei.virtual_chunk_engine.info.controller.2": "Centralizes all simulation logic, BigInteger storage, and FE buffer (up to Long.MAX_VALUE FE).",
+  "jei.virtual_chunk_engine.info.controller.3": "Consumes W/t * config fePerWatt while active. Breaks or rotates cancel the current job safely.",
+
+  "jei.virtual_chunk_engine.info.part_drive.1": "Holds up to 8 each of CPU, GPU, RAM, and Storage parts (mixed tiers supported).",
+  "jei.virtual_chunk_engine.info.part_drive.2": "Slots and automation are locked while a simulation or storage write is in progress.",
+
+  "jei.virtual_chunk_engine.info.item_terminal.1": "Read-only display for stored blocks and fluids (1 bucket = 1000mB = 1 block unit). Scroll to browse.",
+
+  "jei.virtual_chunk_engine.info.control_terminal.1": "Shows status, target area (from Part Drive), seed, center, FE draw, and progress.",
+  "jei.virtual_chunk_engine.info.control_terminal.2": "Supports START, STOP (discards partial results and returns a Shredded JobCard), and AUTO mode.",
+
+  "jei.virtual_chunk_engine.info.job_card_bus.1": "Top 16 slots: input (JobCard only). Bottom 16 slots: output (Shredded JobCard only).",
+  "jei.virtual_chunk_engine.info.job_card_bus.2": "Waits to start new jobs if the output section is full. Supports external item piping.",
+
+  "jei.virtual_chunk_engine.info.export_bus.1": "Extract-only output for stored items (up to Integer.MAX_VALUE) and fluids (strict 1000mB steps).",
+  "jei.virtual_chunk_engine.info.export_bus.2": "Automatically pushes to adjacent containers. Right-click to toggle Auto Push ON/OFF.",
+
+  "jei.virtual_chunk_engine.info.printer.1": "Stamps a configured seed and chunk coordinates onto incoming JobCards instantly.",
+  "jei.virtual_chunk_engine.info.printer.2": "Front face: input (auto-pull). Back face: output (auto-push). Includes an ON/OFF toggle.",
+
+  "jei.virtual_chunk_engine.info.job_card.1": "Stores a target seed and center chunk coordinates (empty fields are randomized at runtime).",
+  "jei.virtual_chunk_engine.info.job_card.2": "Right-click to edit, or automate stamping using the JobCard Printer.",
+
+  "jei.virtual_chunk_engine.info.shredded_job_card.1": "Returned after a job finishes or stops. Retains the exact seed and coordinates used (including random values)."
 }

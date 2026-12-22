@@ -5,5 +5,36 @@
   "block.virtual_chunk_engine.control_terminal": "コントロールターミナル",
   "block.virtual_chunk_engine.job_card_bus": "ジョブカードバス",
   "block.virtual_chunk_engine.export_bus": "エクスポートバス",
-  "block.virtual_chunk_engine.printer": "ジョブカードプリンター"
+  "block.virtual_chunk_engine.printer": "ジョブカードプリンター",
+
+  "jei.virtual_chunk_engine.multiblock.title": "VCE マルチブロック",
+  "jei.virtual_chunk_engine.multiblock.front": "正面図 (3x2x1 / NSWE)",
+  "jei.virtual_chunk_engine.multiblock.swap": "* C / D / F は入れ替え可能",
+  "jei.virtual_chunk_engine.multiblock.note": "構成ブロックの共有不可",
+
+  "jei.virtual_chunk_engine.info.controller.1": "3x2x1 マルチブロックの中枢ブロック。向きは水平4方向（N/S/W/E）のみ。",
+  "jei.virtual_chunk_engine.info.controller.2": "全ロジック・BigInteger 保持ストレージ・電力（最大 Long.MAX_VALUE FE）を集約します。",
+  "jei.virtual_chunk_engine.info.controller.3": "稼働中は Config 比率の W/t で FE を消費。構造変化や回転時は安全に途中停止します。",
+
+  "jei.virtual_chunk_engine.info.part_drive.1": "CPU / GPU / RAM / Storage を各8枚まで格納できます（異ティア混在可）。",
+  "jei.virtual_chunk_engine.info.part_drive.2": "シミュレーション中〜書き込み完了まで、GUI・外部搬入出の両方がロックされます。",
+
+  "jei.virtual_chunk_engine.info.item_terminal.1": "保持中のアイテムと液体（1B = 1000mB = 1ブロック換算）を見るだけの表示専用ターミナルです。",
+
+  "jei.virtual_chunk_engine.info.control_terminal.1": "稼働状態・PartDrive に応じた生成範囲・シード・座標・FE・進捗を表示します。",
+  "jei.virtual_chunk_engine.info.control_terminal.2": "START / STOP（途中結果破棄＋Shredded返却） / AUTO モード切替に対応しています。",
+
+  "jei.virtual_chunk_engine.info.job_card_bus.1": "上段16スロット: 入力（JobCardのみ）。下段16スロット: 出力（Shredded JobCardのみ）。",
+  "jei.virtual_chunk_engine.info.job_card_bus.2": "出力段が満杯のときは新規開始を待機します。パイプ等の外部搬入出に対応。",
+
+  "jei.virtual_chunk_engine.info.export_bus.1": "取り出し専用バス。アイテムは最大 int max、液体は 1000mB 区切りで搬出します。",
+  "jei.virtual_chunk_engine.info.export_bus.2": "隣接コンテナへの自動押し出し対応（右クリックで ON/OFF 切替）。",
+
+  "jei.virtual_chunk_engine.info.printer.1": "設定したシード・チャンク座標を入ってきた JobCard に即座に書き込みます。",
+  "jei.virtual_chunk_engine.info.printer.2": "前面: 搬入（自動引き出し）。背面: 搬出（自動押し出し）。有効/無効トグル付き。",
+
+  "jei.virtual_chunk_engine.info.job_card.1": "シミュレーションのシード値と中央チャンク座標を保存します（未設定項目はランダム）。",
+  "jei.virtual_chunk_engine.info.job_card.2": "右クリックで直接編集するか、Printer で自動印字できます。",
+
+  "jei.virtual_chunk_engine.info.shredded_job_card.1": "完了または途中停止時に返却されます。ランダム実行時は実際に使用した値を保持します。"
 }
