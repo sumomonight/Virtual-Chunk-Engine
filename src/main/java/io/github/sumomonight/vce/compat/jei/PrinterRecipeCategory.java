@@ -30,35 +30,36 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.client.model.data.ModelData;
+import org.joml.Matrix4f;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * JobCard Printer 専用の JEI 説明タブ。
- * 前面搬入 → Printer → 背面搬出 の立体プレビューと、入出力スロット・動作説明を表示する。
+ * JEI 標準デザインに統一した JobCard Printer 専用の説明タブ。
  */
 public class PrinterRecipeCategory implements IRecipeCategory<PrinterRecipe> {
 
     public static final RecipeType<PrinterRecipe> RECIPE_TYPE =
             RecipeType.create(VCEMain.MOD_ID, "printer_info", PrinterRecipe.class);
 
-    public static final int WIDTH = 166;
-    public static final int HEIGHT = 148;
+    public static final int WIDTH = 154;
+    public static final int HEIGHT = 122;
 
-    private static final int VIEW_LEFT = 6;
-    private static final int VIEW_TOP = 16;
-    private static final int VIEW_RIGHT = WIDTH - 6;
-    private static final int VIEW_BOTTOM = 78;
+    private static final int VIEW_LEFT = 4;
+    private static final int VIEW_TOP = 2;
+    private static final int VIEW_RIGHT = WIDTH - 4;
+    private static final int VIEW_BOTTOM = 68;
 
-    private static final int IN_SLOT_X = 42;
-    private static final int OUT_SLOT_X = 108;
-    private static final int SLOT_Y = 122;
+    private static final int IN_SLOT_X = 36;
+    private static final int OUT_SLOT_X = 102;
+    private static final int SLOT_Y = 101;
 
-    private static final float DEFAULT_YAW = 32.0f;
+    private static final float DEFAULT_YAW = 34.0f;
     private static final float DEFAULT_PITCH = 22.0f;
-    private static final float BLOCK_SCALE = 20.0f;
+    private static final float BLOCK_SCALE = 18.0f;
 
     private final IDrawable background;
     private final IDrawable icon;
+    private final IDrawable slotDrawable;
 
     private float yaw = DEFAULT_YAW;
     private float pitch = DEFAULT_PITCH;
@@ -70,6 +71,7 @@ public class PrinterRecipeCategory implements IRecipeCategory<PrinterRecipe> {
     public PrinterRecipeCategory(IGuiHelper guiHelper) {
         this.background = guiHelper.createBlankDrawable(WIDTH, HEIGHT);
         this.icon = guiHelper.createDrawableIngredient(VanillaTypes.ITEM_STACK, new ItemStack(ModBlocks.PRINTER.get()));
+        this.slotDrawable = guiHelper.getSlotDrawable();
     }
 
     @Override
@@ -104,8 +106,12 @@ public class PrinterRecipeCategory implements IRecipeCategory<PrinterRecipe> {
 
     @Override
     public void setRecipe(IRecipeLayoutBuilder builder, PrinterRecipe recipe, IFocusGroup focuses) {
-        builder.addSlot(RecipeIngredientRole.INPUT, IN_SLOT_X, SLOT_Y).addItemStack(recipe.inputCard());
-        builder.addSlot(RecipeIngredientRole.OUTPUT, OUT_SLOT_X, SLOT_Y).addItemStack(recipe.outputCard());
+        builder.addSlot(RecipeIngredientRole.INPUT, IN_SLOT_X, SLOT_Y)
+                .setBackground(slotDrawable, -1, -1)
+                .addItemStack(recipe.inputCard());
+        builder.addSlot(RecipeIngredientRole.OUTPUT, OUT_SLOT_X, SLOT_Y)
+                .setBackground(slotDrawable, -1, -1)
+                .addItemStack(recipe.outputCard());
     }
 
     @Override
@@ -116,62 +122,51 @@ public class PrinterRecipeCategory implements IRecipeCategory<PrinterRecipe> {
 
         updateRotation(mc, mouseX, mouseY);
 
-        // ダークパネル背景（他 VCE 画面と統一）
-        g.fill(0, 0, WIDTH, HEIGHT, 0xFF2B2B2B);
-        g.fill(2, 2, WIDTH - 2, HEIGHT - 2, 0xFF3C3F41);
+        // JEI 標準の凹みパネル枠
+        drawBevelBox(g, VIEW_LEFT, VIEW_TOP, VIEW_RIGHT, VIEW_BOTTOM, 0xFF8B8B8B);
 
-        // 3D ビュー枠
-        g.fill(VIEW_LEFT - 1, VIEW_TOP - 1, VIEW_RIGHT + 1, VIEW_BOTTOM + 1, 0xFF141517);
-        g.fill(VIEW_LEFT, VIEW_TOP, VIEW_RIGHT, VIEW_BOTTOM, 0xFF1C1E21);
-
-        // タイトル
-        g.drawCenteredString(font, Component.translatable("jei.virtual_chunk_engine.printer.header"),
-                WIDTH / 2, 5, 0xFFE0E0E0);
-
-        // 前面(IN) / Printer / 背面(OUT) の 3D プレビュー
+        // 3D プレビュー（青＝前面IN / Printer / 橙＝背面OUT）
         renderPrinter3D(mc, g);
 
-        // ビュー内操作ヒント
+        // 操作ヒント
         g.pose().pushPose();
-        g.pose().translate(VIEW_LEFT + 3, VIEW_BOTTOM - 8, 200);
+        g.pose().translate(VIEW_LEFT + 3, VIEW_BOTTOM - 8, 300);
         g.pose().scale(0.65f, 0.65f, 1.0f);
         g.drawString(font, Component.translatable("jei.virtual_chunk_engine.multiblock.drag"),
-                0, 0, 0xFFAAAAAA, false);
+                0, 0, 0xFF404040, false);
         g.pose().popPose();
 
-        // 説明文
+        // 説明文（JEI 標準ダークグレー文字）
         g.pose().pushPose();
-        g.pose().translate(WIDTH / 2.0f, 82.0f, 0.0f);
-        g.pose().scale(0.8f, 0.8f, 1.0f);
-        g.drawCenteredString(font, Component.translatable("jei.virtual_chunk_engine.printer.desc1"),
-                0, 0, 0xFF88CCFF);
-        g.drawCenteredString(font, Component.translatable("jei.virtual_chunk_engine.printer.desc2"),
-                0, 12, 0xFFCCCCCC);
-        g.drawCenteredString(font, Component.translatable("jei.virtual_chunk_engine.printer.desc3"),
-                0, 24, 0xFFFFDD66);
+        g.pose().translate(WIDTH / 2.0f, 72.0f, 0.0f);
+        g.pose().scale(0.76f, 0.76f, 1.0f);
+        drawCenteredNoShadow(font, g, Component.translatable("jei.virtual_chunk_engine.printer.desc1"), 0, 0, 0xFF373737);
+        drawCenteredNoShadow(font, g, Component.translatable("jei.virtual_chunk_engine.printer.desc2"), 0, 11, 0xFF555555);
         g.pose().popPose();
 
-        // 入出力スロット枠（18x18外枠 + 16x16内側）
-        drawSlotFrame(g, IN_SLOT_X - 1, SLOT_Y - 1, 0xFF1F303B);
-        drawSlotFrame(g, OUT_SLOT_X - 1, SLOT_Y - 1, 0xFF3B2C1F);
-
-        g.drawCenteredString(font, "IN -> OUT", WIDTH / 2, SLOT_Y + 4, 0xFFE0E0E0);
+        // 入出力矢印・ラベル
+        drawCenteredNoShadow(font, g, Component.literal("→"), WIDTH / 2, SLOT_Y + 4, 0xFF373737);
         g.pose().pushPose();
-        g.pose().translate(IN_SLOT_X + 8, SLOT_Y - 9, 0);
-        g.pose().scale(0.7f, 0.7f, 1.0f);
-        g.drawCenteredString(font, "FRONT", 0, 0, 0xFF88CCFF);
+        g.pose().translate(IN_SLOT_X + 8, SLOT_Y - 7, 0);
+        g.pose().scale(0.68f, 0.68f, 1.0f);
+        drawCenteredNoShadow(font, g, Component.literal("FRONT (IN)"), 0, 0, 0xFF373737);
         g.pose().popPose();
 
         g.pose().pushPose();
-        g.pose().translate(OUT_SLOT_X + 8, SLOT_Y - 9, 0);
-        g.pose().scale(0.7f, 0.7f, 1.0f);
-        g.drawCenteredString(font, "BACK", 0, 0, 0xFFFFBB77);
+        g.pose().translate(OUT_SLOT_X + 8, SLOT_Y - 7, 0);
+        g.pose().scale(0.68f, 0.68f, 1.0f);
+        drawCenteredNoShadow(font, g, Component.literal("BACK (OUT)"), 0, 0, 0xFF373737);
         g.pose().popPose();
     }
 
-    private static void drawSlotFrame(GuiGraphics g, int x, int y, int innerColor) {
-        g.fill(x, y, x + 18, y + 18, 0xFF141517);
-        g.fill(x + 1, y + 1, x + 17, y + 17, innerColor);
+    private static void drawBevelBox(GuiGraphics g, int x0, int y0, int x1, int y1, int innerFill) {
+        g.fill(x0 - 1, y0 - 1, x1, y1, 0xFF373737);
+        g.fill(x0, y0, x1 + 1, y1 + 1, 0xFFFFFFFF);
+        g.fill(x0, y0, x1, y1, innerFill);
+    }
+
+    private static void drawCenteredNoShadow(Font font, GuiGraphics g, Component text, int cx, int y, int color) {
+        g.drawString(font, text, cx - font.width(text) / 2, y, color, false);
     }
 
     private void updateRotation(Minecraft mc, double mouseX, double mouseY) {
@@ -202,35 +197,43 @@ public class PrinterRecipeCategory implements IRecipeCategory<PrinterRecipe> {
     private void renderPrinter3D(Minecraft mc, GuiGraphics g) {
         BlockState printer = ModBlocks.PRINTER.get().defaultBlockState()
                 .setValue(PrinterBlock.FACING, Direction.SOUTH);
-        BlockState inputChest = Blocks.LIGHT_BLUE_CONCRETE.defaultBlockState();
-        BlockState outputChest = Blocks.ORANGE_CONCRETE.defaultBlockState();
+        BlockState inputBlock = Blocks.LIGHT_BLUE_CONCRETE.defaultBlockState();
+        BlockState outputBlock = Blocks.ORANGE_CONCRETE.defaultBlockState();
+
+        g.flush();
 
         BlockRenderDispatcher dispatcher = mc.getBlockRenderer();
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        MultiBufferSource.BufferSource buffers = g.bufferSource();
 
-        g.enableScissor(VIEW_LEFT, VIEW_TOP, VIEW_RIGHT, VIEW_BOTTOM);
+        PoseStack modelView = RenderSystem.getModelViewStack();
+        modelView.pushPose();
+        Matrix4f guiMat = new Matrix4f(g.pose().last().pose());
+        modelView.mulPoseMatrix(guiMat);
+        modelView.translate((VIEW_LEFT + VIEW_RIGHT) * 0.5f, (VIEW_TOP + VIEW_BOTTOM) * 0.5f + 2.0f, 200.0f);
+        modelView.scale(BLOCK_SCALE, -BLOCK_SCALE, BLOCK_SCALE);
+        modelView.mulPose(Axis.XP.rotationDegrees(pitch));
+        modelView.mulPose(Axis.YP.rotationDegrees(yaw));
+        modelView.translate(-0.5f, -0.5f, -0.5f);
+        RenderSystem.applyModelViewMatrix();
+
         RenderSystem.enableDepthTest();
-        Lighting.setupForEntityInInventory();
+        RenderSystem.depthMask(true);
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
+        Lighting.setupFor3DItems();
 
-        PoseStack pose = g.pose();
-        pose.pushPose();
-        pose.translate((VIEW_LEFT + VIEW_RIGHT) * 0.5f, (VIEW_TOP + VIEW_BOTTOM) * 0.5f + 2.0f, 150.0f);
-        pose.scale(BLOCK_SCALE, -BLOCK_SCALE, BLOCK_SCALE);
-        pose.mulPose(Axis.XP.rotationDegrees(pitch));
-        pose.mulPose(Axis.YP.rotationDegrees(yaw));
-        pose.translate(-0.5f, -0.5f, -0.5f);
+        PoseStack local = new PoseStack();
+        renderBlock(dispatcher, buffers, local, inputBlock, 0, 0, 1);
+        renderBlock(dispatcher, buffers, local, printer, 0, 0, 0);
+        renderBlock(dispatcher, buffers, local, outputBlock, 0, 0, -1);
 
-        // 手前(z=+1): 前面搬入 / 中央(z=0): Printer / 奥(z=-1): 背面搬出
-        renderBlock(dispatcher, buffers, pose, inputChest, 0, 0, 1);
-        renderBlock(dispatcher, buffers, pose, printer, 0, 0, 0);
-        renderBlock(dispatcher, buffers, pose, outputChest, 0, 0, -1);
-
-        pose.popPose();
         buffers.endBatch();
 
         Lighting.setupFor3DItems();
         RenderSystem.disableDepthTest();
-        g.disableScissor();
+        modelView.popPose();
+        RenderSystem.applyModelViewMatrix();
     }
 
     private static void renderBlock(BlockRenderDispatcher dispatcher, MultiBufferSource.BufferSource buffers,

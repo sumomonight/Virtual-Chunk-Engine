@@ -29,41 +29,34 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.client.model.data.ModelData;
+import org.joml.Matrix4f;
 import org.lwjgl.glfw.GLFW;
 
-import java.util.List;
-
 /**
- * JetMekanismMultiblocks 風の立体・自由回転プレビュー付き JEI マルチブロックカテゴリ。
- * <pre>
- *   上段: Drive     Terminal    Terminal  (Item / Control 順不同で交互表示)
- *   下段: Bus       Controller  Bus       (Job / Export 順不同で交互表示)
- * </pre>
+ * JEI 標準デザインに統一した 3D 自由回転マルチブロックカテゴリ。
+ * 下部のスロットバーは置かず、左の Catalyst 欄と addInvisibleIngredients で検索性を維持する。
  */
 public class MultiblockRecipeCategory implements IRecipeCategory<MultiblockStructureRecipe> {
 
     public static final RecipeType<MultiblockStructureRecipe> RECIPE_TYPE =
             RecipeType.create(VCEMain.MOD_ID, "multiblock_structure", MultiblockStructureRecipe.class);
 
-    public static final int WIDTH = 166;
-    public static final int HEIGHT = 152;
+    public static final int WIDTH = 154;
+    public static final int HEIGHT = 114;
 
-    private static final int VIEW_LEFT = 6;
-    private static final int VIEW_TOP = 16;
-    private static final int VIEW_RIGHT = WIDTH - 6;
-    private static final int VIEW_BOTTOM = 104;
+    private static final int VIEW_LEFT = 4;
+    private static final int VIEW_TOP = 2;
+    private static final int VIEW_RIGHT = WIDTH - 4;
+    private static final int VIEW_BOTTOM = 86;
 
-    private static final int SLOTS_START_X = 29; // (166 - 6*18) / 2 = 29
-    private static final int SLOTS_Y = 129;
-
-    private static final float DEFAULT_YAW = 28.0f;
+    private static final float DEFAULT_YAW = 30.0f;
     private static final float DEFAULT_PITCH = 22.0f;
-    private static final float BLOCK_SCALE = 24.0f;
+    private static final float BLOCK_SCALE = 21.0f;
 
     private final IDrawable background;
     private final IDrawable icon;
 
-    // 自由回転状態（自動回転なし。初期角度のまま静止し、左ドラッグで自由回転）
+    // 自由回転状態（自動回転なし）
     private float yaw = DEFAULT_YAW;
     private float pitch = DEFAULT_PITCH;
     private boolean wasDragging = false;
@@ -108,11 +101,9 @@ public class MultiblockRecipeCategory implements IRecipeCategory<MultiblockStruc
 
     @Override
     public void setRecipe(IRecipeLayoutBuilder builder, MultiblockStructureRecipe recipe, IFocusGroup focuses) {
-        List<ItemStack> items = recipe.requiredBlocks();
-        for (int i = 0; i < items.size(); i++) {
-            builder.addSlot(RecipeIngredientRole.INPUT, SLOTS_START_X + i * 18 + 1, SLOTS_Y)
-                    .addItemStack(items.get(i));
-        }
+        // 下部のスロットバーをなくしつつ、全6ブロックからのレシピ検索(R/U)を維持
+        builder.addInvisibleIngredients(RecipeIngredientRole.INPUT)
+                .addItemStacks(recipe.requiredBlocks());
     }
 
     @Override
@@ -123,46 +114,45 @@ public class MultiblockRecipeCategory implements IRecipeCategory<MultiblockStruc
 
         updateRotation(mc, mouseX, mouseY);
 
-        // ダークパネル背景（他 VCE 画面と統一）
-        g.fill(0, 0, WIDTH, HEIGHT, 0xFF2B2B2B);
-        g.fill(2, 2, WIDTH - 2, HEIGHT - 2, 0xFF3C3F41);
+        // JEI 標準の凹みパネル枠（背景は JEI 本体のライトグレーをそのまま活かす）
+        drawBevelBox(g, VIEW_LEFT, VIEW_TOP, VIEW_RIGHT, VIEW_BOTTOM, 0xFF8B8B8B);
 
-        // 3D ビュー背景
-        g.fill(VIEW_LEFT - 1, VIEW_TOP - 1, VIEW_RIGHT + 1, VIEW_BOTTOM + 1, 0xFF141517);
-        g.fill(VIEW_LEFT, VIEW_TOP, VIEW_RIGHT, VIEW_BOTTOM, 0xFF1C1E21);
+        // 3D マルチブロック描画（3.0秒ごとに Terminal ペア & Bus ペアを同時交互切替）
+        boolean swapped = ((System.currentTimeMillis() / 3000L) & 1L) == 1L;
+        renderMultiblock3D(mc, g, swapped);
 
-        // タイトル
-        g.drawCenteredString(font, Component.translatable("jei.virtual_chunk_engine.multiblock.front"),
-                WIDTH / 2, 5, 0xFFE0E0E0);
-
-        // 3D マルチブロック描画（1.5秒ごとに Terminal ペア & Bus ペアを交互入れ替え）
-        renderMultiblock3D(mc, g);
-
-        // ビュー内の操作ヒント
+        // ビュー内の控えめな操作ヒント & パターン番号
         g.pose().pushPose();
-        g.pose().translate(VIEW_LEFT + 3, VIEW_BOTTOM - 8, 200);
+        g.pose().translate(VIEW_LEFT + 3, VIEW_BOTTOM - 8, 300);
         g.pose().scale(0.65f, 0.65f, 1.0f);
         g.drawString(font, Component.translatable("jei.virtual_chunk_engine.multiblock.drag"),
-                0, 0, 0xFFAAAAAA, false);
+                0, 0, 0xFF404040, false);
         g.pose().popPose();
 
-        // 構造ルール説明（英語・日本語どちらでも枠内に収まるよう軽く縮小）
+        String cycleTag = swapped ? "2/2" : "1/2";
         g.pose().pushPose();
-        g.pose().translate(WIDTH / 2.0f, 107.0f, 0.0f);
-        g.pose().scale(0.85f, 0.85f, 1.0f);
-        g.drawCenteredString(font, Component.translatable("jei.virtual_chunk_engine.multiblock.swap"),
-                0, 0, 0xFFFFDD66);
-        g.drawCenteredString(font, Component.translatable("jei.virtual_chunk_engine.multiblock.note"),
-                0, 12, 0xFFBBBBBB);
+        g.pose().translate(VIEW_RIGHT - 3, VIEW_TOP + 3, 300);
+        g.pose().scale(0.7f, 0.7f, 1.0f);
+        g.drawString(font, cycleTag, -font.width(cycleTag), 0, 0xFF404040, false);
         g.pose().popPose();
 
-        // 必要ブロック一覧スロット枠（6個・18x18外枠 + 16x16内側）
-        for (int i = 0; i < 6; i++) {
-            int sx = SLOTS_START_X + i * 18;
-            int sy = SLOTS_Y - 1;
-            g.fill(sx, sy, sx + 18, sy + 18, 0xFF141517);
-            g.fill(sx + 1, sy + 1, sx + 17, sy + 17, 0xFF202224);
-        }
+        // 下部ルール説明（JEI 標準のダークグレー文字）
+        g.pose().pushPose();
+        g.pose().translate(WIDTH / 2.0f, 91.0f, 0.0f);
+        g.pose().scale(0.82f, 0.82f, 1.0f);
+        drawCenteredNoShadow(font, g, Component.translatable("jei.virtual_chunk_engine.multiblock.swap"), 0, 0, 0xFF373737);
+        drawCenteredNoShadow(font, g, Component.translatable("jei.virtual_chunk_engine.multiblock.note"), 0, 12, 0xFF555555);
+        g.pose().popPose();
+    }
+
+    private static void drawBevelBox(GuiGraphics g, int x0, int y0, int x1, int y1, int innerFill) {
+        g.fill(x0 - 1, y0 - 1, x1, y1, 0xFF373737);
+        g.fill(x0, y0, x1 + 1, y1 + 1, 0xFFFFFFFF);
+        g.fill(x0, y0, x1, y1, innerFill);
+    }
+
+    private static void drawCenteredNoShadow(Font font, GuiGraphics g, Component text, int cx, int y, int color) {
+        g.drawString(font, text, cx - font.width(text) / 2, y, color, false);
     }
 
     private void updateRotation(Minecraft mc, double mouseX, double mouseY) {
@@ -171,20 +161,16 @@ public class MultiblockRecipeCategory implements IRecipeCategory<MultiblockStruc
         boolean rightDown = GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS;
         boolean insideView = mouseX >= VIEW_LEFT && mouseX <= VIEW_RIGHT && mouseY >= VIEW_TOP && mouseY <= VIEW_BOTTOM;
 
-        // 右クリックで初期角度へリセット
         if (rightDown && !wasRightDown && insideView) {
             yaw = DEFAULT_YAW;
             pitch = DEFAULT_PITCH;
         }
         wasRightDown = rightDown;
 
-        // 左ドラッグで自由回転
         if (leftDown && (wasDragging || insideView)) {
             if (wasDragging) {
-                double dx = mouseX - lastMouseX;
-                double dy = mouseY - lastMouseY;
-                yaw += (float) (dx * 0.9);
-                pitch = Mth.clamp(pitch + (float) (dy * 0.9), -80.0f, 80.0f);
+                yaw += (float) ((mouseX - lastMouseX) * 0.9);
+                pitch = Mth.clamp(pitch + (float) ((mouseY - lastMouseY) * 0.9), -80.0f, 80.0f);
             }
             wasDragging = true;
         } else {
@@ -194,10 +180,7 @@ public class MultiblockRecipeCategory implements IRecipeCategory<MultiblockStruc
         lastMouseY = mouseY;
     }
 
-    private void renderMultiblock3D(Minecraft mc, GuiGraphics g) {
-        // 3.0秒ごとに Terminal ペアと Bus ペアを同時に交互表示
-        boolean swapped = ((System.currentTimeMillis() / 3000L) & 1L) == 1L;
-
+    private void renderMultiblock3D(Minecraft mc, GuiGraphics g, boolean swapped) {
         BlockState drive = ModBlocks.PART_DRIVE.get().defaultBlockState();
         BlockState itemTerm = ModBlocks.ITEM_TERMINAL.get().defaultBlockState();
         BlockState ctrlTerm = ModBlocks.CONTROL_TERMINAL.get().defaultBlockState();
@@ -211,51 +194,48 @@ public class MultiblockRecipeCategory implements IRecipeCategory<MultiblockStruc
         BlockState slotD = swapped ? exportBus : jobBus;
         BlockState slotF = swapped ? jobBus : exportBus;
 
-        BlockRenderDispatcher dispatcher = mc.getBlockRenderer();
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        // 先に背景描画をフラッシュしてシザーなしで確実に描画する
+        g.flush();
 
-        // ビュー領域にシザーをかけてはみ出しを防止
-        g.enableScissor(VIEW_LEFT, VIEW_TOP, VIEW_RIGHT, VIEW_BOTTOM);
+        BlockRenderDispatcher dispatcher = mc.getBlockRenderer();
+        MultiBufferSource.BufferSource buffers = g.bufferSource();
+
+        // モデルビュー行列に JEI のオフセット(g.pose())を含めて 3D 描画
+        PoseStack modelView = RenderSystem.getModelViewStack();
+        modelView.pushPose();
+        Matrix4f guiMat = new Matrix4f(g.pose().last().pose());
+        modelView.mulPoseMatrix(guiMat);
+        modelView.translate((VIEW_LEFT + VIEW_RIGHT) * 0.5f, (VIEW_TOP + VIEW_BOTTOM) * 0.5f + 2.0f, 200.0f);
+        modelView.scale(BLOCK_SCALE, -BLOCK_SCALE, BLOCK_SCALE);
+        modelView.mulPose(Axis.XP.rotationDegrees(pitch));
+        modelView.mulPose(Axis.YP.rotationDegrees(yaw));
+        modelView.translate(-0.5f, -1.0f, -0.5f);
+        RenderSystem.applyModelViewMatrix();
 
         RenderSystem.enableDepthTest();
-        Lighting.setupForEntityInInventory();
+        RenderSystem.depthMask(true);
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
+        Lighting.setupFor3DItems();
 
-        PoseStack pose = g.pose();
-        pose.pushPose();
-        // ビュー中央へ移動（Z は手前に出して深度バッファのクリップを防ぐ）
-        pose.translate((VIEW_LEFT + VIEW_RIGHT) * 0.5f, (VIEW_TOP + VIEW_BOTTOM) * 0.5f + 2.0f, 150.0f);
-        // Y 軸を反転させて Minecraft 座標（+Y = 上）を画面の上方向に合わせる
-        pose.scale(BLOCK_SCALE, -BLOCK_SCALE, BLOCK_SCALE);
-        pose.mulPose(Axis.XP.rotationDegrees(pitch));
-        pose.mulPose(Axis.YP.rotationDegrees(yaw));
-        // 3x2x1 の中心を原点に合わせる（x: -1..1, y: 0..1, z: 0）
-        pose.translate(-0.5f, -1.0f, -0.5f);
+        PoseStack local = new PoseStack();
+        // 上段: Drive | Terminal | Terminal
+        renderBlock(dispatcher, buffers, local, drive, -1, 1, 0);
+        renderBlock(dispatcher, buffers, local, slotB, 0, 1, 0);
+        renderBlock(dispatcher, buffers, local, slotC, 1, 1, 0);
 
-        // 上段: Drive (x=-1,y=1) | Terminal (x=0,y=1) | Terminal (x=1,y=1)
-        renderBlock(dispatcher, buffers, pose, drive, -1, 1, 0);
-        renderBlock(dispatcher, buffers, pose, slotB, 0, 1, 0);
-        renderBlock(dispatcher, buffers, pose, slotC, 1, 1, 0);
+        // 下段: Bus | Controller | Bus
+        renderBlock(dispatcher, buffers, local, slotD, -1, 0, 0);
+        renderBlock(dispatcher, buffers, local, controller, 0, 0, 0);
+        renderBlock(dispatcher, buffers, local, slotF, 1, 0, 0);
 
-        // 下段: Bus (x=-1,y=0) | Controller (x=0,y=0) | Bus (x=1,y=0)
-        renderBlock(dispatcher, buffers, pose, slotD, -1, 0, 0);
-        renderBlock(dispatcher, buffers, pose, controller, 0, 0, 0);
-        renderBlock(dispatcher, buffers, pose, slotF, 1, 0, 0);
-
-        pose.popPose();
         buffers.endBatch();
 
         Lighting.setupFor3DItems();
         RenderSystem.disableDepthTest();
-        g.disableScissor();
-
-        // 交互切替インジケーター（今どちらの配置か小さく表示）
-        Font font = mc.font;
-        String cycleTag = swapped ? "Pattern 2/2" : "Pattern 1/2";
-        g.pose().pushPose();
-        g.pose().translate(VIEW_RIGHT - 3, VIEW_TOP + 3, 200);
-        g.pose().scale(0.65f, 0.65f, 1.0f);
-        g.drawString(font, cycleTag, -font.width(cycleTag), 0, 0xFF88CCFF, false);
-        g.pose().popPose();
+        modelView.popPose();
+        RenderSystem.applyModelViewMatrix();
     }
 
     private static void renderBlock(BlockRenderDispatcher dispatcher, MultiBufferSource.BufferSource buffers,
