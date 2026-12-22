@@ -63,15 +63,13 @@ public class MultiblockRecipeCategory implements IRecipeCategory<MultiblockStruc
     private final IDrawable background;
     private final IDrawable icon;
 
-    // 自由回転状態（全インスタンス共通で滑らかに保持）
+    // 自由回転状態（自動回転なし。初期角度のまま静止し、左ドラッグで自由回転）
     private float yaw = DEFAULT_YAW;
     private float pitch = DEFAULT_PITCH;
-    private boolean autoRotate = true;
     private boolean wasDragging = false;
     private boolean wasRightDown = false;
     private double lastMouseX = 0.0;
     private double lastMouseY = 0.0;
-    private long lastFrameNanos = System.nanoTime();
 
     public MultiblockRecipeCategory(IGuiHelper guiHelper) {
         this.background = guiHelper.createBlankDrawable(WIDTH, HEIGHT);
@@ -168,20 +166,15 @@ public class MultiblockRecipeCategory implements IRecipeCategory<MultiblockStruc
     }
 
     private void updateRotation(Minecraft mc, double mouseX, double mouseY) {
-        long now = System.nanoTime();
-        float dt = Math.min(0.1f, (now - lastFrameNanos) / 1_000_000_000.0f);
-        lastFrameNanos = now;
-
         long window = mc.getWindow().getWindow();
         boolean leftDown = GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
         boolean rightDown = GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS;
         boolean insideView = mouseX >= VIEW_LEFT && mouseX <= VIEW_RIGHT && mouseY >= VIEW_TOP && mouseY <= VIEW_BOTTOM;
 
-        // 右クリックで初期角度 & 自動回転リセット
+        // 右クリックで初期角度へリセット
         if (rightDown && !wasRightDown && insideView) {
             yaw = DEFAULT_YAW;
             pitch = DEFAULT_PITCH;
-            autoRotate = true;
         }
         wasRightDown = rightDown;
 
@@ -190,26 +183,20 @@ public class MultiblockRecipeCategory implements IRecipeCategory<MultiblockStruc
             if (wasDragging) {
                 double dx = mouseX - lastMouseX;
                 double dy = mouseY - lastMouseY;
-                if (Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01) {
-                    autoRotate = false;
-                }
                 yaw += (float) (dx * 0.9);
                 pitch = Mth.clamp(pitch + (float) (dy * 0.9), -80.0f, 80.0f);
             }
             wasDragging = true;
         } else {
             wasDragging = false;
-            if (autoRotate) {
-                yaw += dt * 22.0f; // ゆっくり自動回転
-            }
         }
         lastMouseX = mouseX;
         lastMouseY = mouseY;
     }
 
     private void renderMultiblock3D(Minecraft mc, GuiGraphics g) {
-        // 1.5秒ごとに Terminal ペアと Bus ペアを同時に交互表示
-        boolean swapped = ((System.currentTimeMillis() / 1500L) & 1L) == 1L;
+        // 3.0秒ごとに Terminal ペアと Bus ペアを同時に交互表示
+        boolean swapped = ((System.currentTimeMillis() / 3000L) & 1L) == 1L;
 
         BlockState drive = ModBlocks.PART_DRIVE.get().defaultBlockState();
         BlockState itemTerm = ModBlocks.ITEM_TERMINAL.get().defaultBlockState();
