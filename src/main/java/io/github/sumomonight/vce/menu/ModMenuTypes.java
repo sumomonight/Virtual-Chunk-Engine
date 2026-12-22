@@ -16,6 +16,22 @@ public class ModMenuTypes {
             MENUS.register("test_simulator_menu",
                     () -> IForgeMenuType.create(TestSimulatorMenu::new));
 
+    public static final RegistryObject<MenuType<PartDriveMenu>> PART_DRIVE_MENU =
+            MENUS.register("part_drive_menu",
+                    () -> IForgeMenuType.create(PartDriveMenu::new));
+
+    public static final RegistryObject<MenuType<JobCardBusMenu>> JOB_CARD_BUS_MENU =
+            MENUS.register("job_card_bus_menu",
+                    () -> IForgeMenuType.create(JobCardBusMenu::new));
+
+    public static final RegistryObject<MenuType<ItemTerminalMenu>> ITEM_TERMINAL_MENU =
+            MENUS.register("item_terminal_menu",
+                    () -> IForgeMenuType.create(ItemTerminalMenu::new));
+
+    public static final RegistryObject<MenuType<ControlTerminalMenu>> CONTROL_TERMINAL_MENU =
+            MENUS.register("control_terminal_menu",
+                    () -> IForgeMenuType.create(ControlTerminalMenu::new));
+
     public static void register(IEventBus bus) {
         MENUS.register(bus);
     }

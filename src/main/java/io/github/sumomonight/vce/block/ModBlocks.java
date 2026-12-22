@@ -24,6 +24,31 @@ public class ModBlocks {
                     .strength(2.0f)
                     .requiresCorrectToolForDrops()));
 
+    public static final RegistryObject<Block> CONTROLLER = registerBlock("vce_controller",
+            () -> new ControllerBlock(machineProps()));
+
+    public static final RegistryObject<Block> PART_DRIVE = registerBlock("part_drive",
+            () -> new PartDriveBlock(machineProps()));
+
+    public static final RegistryObject<Block> ITEM_TERMINAL = registerBlock("item_terminal",
+            () -> new ItemTerminalBlock(machineProps()));
+
+    public static final RegistryObject<Block> CONTROL_TERMINAL = registerBlock("control_terminal",
+            () -> new ControlTerminalBlock(machineProps()));
+
+    public static final RegistryObject<Block> JOB_CARD_BUS = registerBlock("job_card_bus",
+            () -> new JobCardBusBlock(machineProps()));
+
+    public static final RegistryObject<Block> EXPORT_BUS = registerBlock("export_bus",
+            () -> new ExportBusBlock(machineProps()));
+
+    private static BlockBehaviour.Properties machineProps() {
+        return BlockBehaviour.Properties.of()
+                .mapColor(MapColor.METAL)
+                .strength(3.0f)
+                .requiresCorrectToolForDrops();
+    }
+
     private static <T extends Block> RegistryObject<T> registerBlock(String name, Supplier<T> block) {
         RegistryObject<T> toReturn = BLOCKS.register(name, block);
         ModItems.ITEMS.register(name, () -> new BlockItem(toReturn.get(), new Item.Properties()));

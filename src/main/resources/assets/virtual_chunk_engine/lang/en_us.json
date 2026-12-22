@@ -1,0 +1,8 @@
+{
+  "block.virtual_chunk_engine.vce_controller": "VCE Controller",
+  "block.virtual_chunk_engine.part_drive": "Part Drive",
+  "block.virtual_chunk_engine.item_terminal": "Item Terminal",
+  "block.virtual_chunk_engine.control_terminal": "Control Terminal",
+  "block.virtual_chunk_engine.job_card_bus": "JobCard Bus",
+  "block.virtual_chunk_engine.export_bus": "Export Bus"
+}

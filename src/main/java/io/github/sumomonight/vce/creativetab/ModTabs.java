@@ -24,6 +24,12 @@ public class ModTabs {
                             .displayItems((parameters, output) -> {
                                 // ブロック
                                 output.accept(ModBlocks.TEST_SIMULATOR.get());
+                                output.accept(ModBlocks.CONTROLLER.get());
+                                output.accept(ModBlocks.PART_DRIVE.get());
+                                output.accept(ModBlocks.ITEM_TERMINAL.get());
+                                output.accept(ModBlocks.CONTROL_TERMINAL.get());
+                                output.accept(ModBlocks.JOB_CARD_BUS.get());
+                                output.accept(ModBlocks.EXPORT_BUS.get());
 
                                 // カード類
                                 output.accept(ModItems.JOB_CARD.get());

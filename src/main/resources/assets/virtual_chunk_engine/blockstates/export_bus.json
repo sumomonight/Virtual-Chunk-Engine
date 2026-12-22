@@ -1,0 +1,5 @@
+{
+  "variants": {
+    "": { "model": "virtual_chunk_engine:block/export_bus" }
+  }
+}

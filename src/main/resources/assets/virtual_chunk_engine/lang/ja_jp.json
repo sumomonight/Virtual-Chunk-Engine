@@ -1,0 +1,8 @@
+{
+  "block.virtual_chunk_engine.vce_controller": "VCE コントローラー",
+  "block.virtual_chunk_engine.part_drive": "パーツドライブ",
+  "block.virtual_chunk_engine.item_terminal": "アイテムターミナル",
+  "block.virtual_chunk_engine.control_terminal": "コントロールターミナル",
+  "block.virtual_chunk_engine.job_card_bus": "ジョブカードバス",
+  "block.virtual_chunk_engine.export_bus": "エクスポートバス"
+}

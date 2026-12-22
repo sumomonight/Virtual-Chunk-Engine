@@ -2,6 +2,10 @@ package io.github.sumomonight.vce;
 
 import io.github.sumomonight.vce.block.ModBlocks;
 import io.github.sumomonight.vce.block.entity.ModBlockEntities;
+import io.github.sumomonight.vce.client.screen.ControlTerminalScreen;
+import io.github.sumomonight.vce.client.screen.ItemTerminalScreen;
+import io.github.sumomonight.vce.client.screen.JobCardBusScreen;
+import io.github.sumomonight.vce.client.screen.PartDriveScreen;
 import io.github.sumomonight.vce.client.screen.TestSimulatorScreen;
 import io.github.sumomonight.vce.creativetab.ModTabs;
 import io.github.sumomonight.vce.item.ModItems;
@@ -38,9 +42,13 @@ public class VCEMain {
     }
 
     public void clientSetup(final FMLClientSetupEvent event) {
-        event.enqueueWork(() ->
-                MenuScreens.register(ModMenuTypes.TEST_SIMULATOR_MENU.get(), TestSimulatorScreen::new)
-        );
+        event.enqueueWork(() -> {
+            MenuScreens.register(ModMenuTypes.TEST_SIMULATOR_MENU.get(), TestSimulatorScreen::new);
+            MenuScreens.register(ModMenuTypes.PART_DRIVE_MENU.get(), PartDriveScreen::new);
+            MenuScreens.register(ModMenuTypes.JOB_CARD_BUS_MENU.get(), JobCardBusScreen::new);
+            MenuScreens.register(ModMenuTypes.ITEM_TERMINAL_MENU.get(), ItemTerminalScreen::new);
+            MenuScreens.register(ModMenuTypes.CONTROL_TERMINAL_MENU.get(), ControlTerminalScreen::new);
+        });
     }
 
     private void onServerStopping(final ServerStoppingEvent event) {

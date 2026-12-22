@@ -1,0 +1,5 @@
+{
+  "variants": {
+    "": { "model": "virtual_chunk_engine:block/job_card_bus" }
+  }
+}
