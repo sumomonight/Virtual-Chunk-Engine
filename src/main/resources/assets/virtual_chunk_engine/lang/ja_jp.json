@@ -8,9 +8,10 @@
   "block.virtual_chunk_engine.printer": "ジョブカードプリンター",
 
   "jei.virtual_chunk_engine.multiblock.title": "VCE マルチブロック",
-  "jei.virtual_chunk_engine.multiblock.front": "正面図 (3x2x1 / NSWE)",
-  "jei.virtual_chunk_engine.multiblock.swap": "T: Item/Ctrl | B: Job/Export",
-  "jei.virtual_chunk_engine.multiblock.note": "各ペア順不同・共有不可",
+  "jei.virtual_chunk_engine.multiblock.front": "3D プレビュー (3x2x1 / NSWE)",
+  "jei.virtual_chunk_engine.multiblock.drag": "ドラッグ: 回転 / 右クリック: 戻す",
+  "jei.virtual_chunk_engine.multiblock.swap": "上: Drive/T/T | 下: B/Ctrl/B",
+  "jei.virtual_chunk_engine.multiblock.note": "T: Item/Ctrl・B: Job/Exp (順不同)",
 
   "jei.virtual_chunk_engine.info.controller.1": "3x2x1 マルチブロックの中枢ブロック。向きは水平4方向（N/S/W/E）のみ。",
   "jei.virtual_chunk_engine.info.controller.2": "全ロジック・BigInteger 保持ストレージ・電力（最大 Long.MAX_VALUE FE）を集約します。",
