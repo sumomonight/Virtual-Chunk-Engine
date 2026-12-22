@@ -167,10 +167,18 @@ public class PrinterScreen extends AbstractContainerScreen<PrinterMenu> {
         g.drawString(this.font, "IN", 151, 24, 0xFF88CCFF, false);
         g.drawString(this.font, "OUT", 197, 15, 0xFFFFBB77, false);
         g.drawString(this.font, "->", 170, 39, 0xFFDDDDDD, false);
+
+        PrinterBlockEntity be = menu.blockEntity;
+        String seedInfo = be.isUseSeed() ? ("S:" + be.getSeed()) : "S:Rand";
+        String posInfo = be.isUseCenter() ? ("(" + be.getCenterX() + "," + be.getCenterZ() + ")") : "(Rand)";
+        g.drawString(this.font, seedInfo, 146, 56, 0xFF88FF88, false);
+        g.drawString(this.font, posInfo, 146, 66, 0xFF88FF88, false);
+
         if (!errorMessage.isEmpty()) {
             g.drawString(this.font, errorMessage, 12, 103, 0xFFFF6666, false);
+        } else {
+            g.drawString(this.font, this.playerInventoryTitle, 38, 103, 0xFFB0B0B0, false);
         }
-        g.drawString(this.font, this.playerInventoryTitle, 38, 103, 0xFFB0B0B0, false);
     }
 
     @Override

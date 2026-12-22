@@ -56,7 +56,7 @@ public class PrinterBlockEntity extends BlockEntity implements MenuProvider {
     private final ItemStackHandler inventory = new ItemStackHandler(TOTAL_SLOTS) {
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return slot == INPUT_SLOT && stack.getItem() instanceof JobCardItem;
+            return stack.getItem() instanceof JobCardItem;
         }
 
         @Override
@@ -90,7 +90,7 @@ public class PrinterBlockEntity extends BlockEntity implements MenuProvider {
             }
             ItemStack stamped = stack.copy();
             applyConfigToCard(stamped);
-            // 可能なら直接出力スロットへ（1 Tick の待ち時間すらゼロ）
+            // 1. まず内部出力スロットへ直接印字して格納（外部ケーブル等から即搬出可）
             ItemStack remainder = insertIntoOutputs(stamped, simulate);
             if (!remainder.isEmpty()) {
                 // 出力満杯時は入力スロットへ退避
@@ -207,7 +207,28 @@ public class PrinterBlockEntity extends BlockEntity implements MenuProvider {
     private ItemStack insertIntoOutputs(ItemStack stack, boolean simulate) {
         ItemStack remaining = stack;
         for (int i = 0; i < OUTPUT_SLOTS && !remaining.isEmpty(); i++) {
-            remaining = inventory.insertItem(OUTPUT_START + i, remaining, simulate);
+            int slotIdx = OUTPUT_START + i;
+            ItemStack existing = inventory.getStackInSlot(slotIdx);
+            if (existing.isEmpty()) {
+                int max = Math.min(remaining.getMaxStackSize(), 64);
+                int toMove = Math.min(remaining.getCount(), max);
+                if (!simulate) {
+                    inventory.setStackInSlot(slotIdx, remaining.copyWithCount(toMove));
+                }
+                remaining = remaining.copyWithCount(remaining.getCount() - toMove);
+            } else if (ItemStack.isSameItemSameTags(existing, remaining)) {
+                int max = Math.min(existing.getMaxStackSize(), 64);
+                int space = max - existing.getCount();
+                if (space > 0) {
+                    int toMove = Math.min(remaining.getCount(), space);
+                    if (!simulate) {
+                        ItemStack merged = existing.copy();
+                        merged.grow(toMove);
+                        inventory.setStackInSlot(slotIdx, merged);
+                    }
+                    remaining = remaining.copyWithCount(remaining.getCount() - toMove);
+                }
+            }
         }
         return remaining;
     }
