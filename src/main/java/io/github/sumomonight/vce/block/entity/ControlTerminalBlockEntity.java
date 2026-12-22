@@ -28,6 +28,13 @@ public class ControlTerminalBlockEntity extends BlockEntity implements MenuProvi
         super(ModBlockEntities.CONTROL_TERMINAL.get(), pos, state);
     }
 
+    public boolean canBindTo(BlockPos ctrlPos) {
+        if (controllerPos == null || controllerPos.equals(ctrlPos)) return true;
+        if (level == null) return false;
+        if (!(level.getBlockEntity(controllerPos) instanceof ControllerBlockEntity other)) return true;
+        return !other.isFormed() || !other.isPartOfMultiblock(worldPosition);
+    }
+
     public void bindController(@Nullable BlockPos pos) {
         if ((this.controllerPos == null && pos != null)
                 || (this.controllerPos != null && !this.controllerPos.equals(pos))) {

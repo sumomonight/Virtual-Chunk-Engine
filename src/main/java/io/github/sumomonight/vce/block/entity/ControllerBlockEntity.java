@@ -90,6 +90,7 @@ public class ControllerBlockEntity extends BlockEntity {
 
     // --- マルチブロック構造キャッシュ ---
     private boolean formed = false;
+    @Nullable private Direction formedFacing = null;
     private final Set<BlockPos> memberPositions = new HashSet<>();
     @Nullable private BlockPos drivePos;
     @Nullable private BlockPos itemTerminalPos;
@@ -112,6 +113,7 @@ public class ControllerBlockEntity extends BlockEntity {
     private int simSide = 0;
     private int progressPercent = 0;
     private long currentFePerTick = 0L;
+    private long cachedTotalWatt = 0L;
     private boolean storageOverflow = false;
     private long cachedStorageCap = 0L;
     private long cachedStorageIo = 0L;
@@ -159,7 +161,17 @@ public class ControllerBlockEntity extends BlockEntity {
         if (level == null || level.isClientSide) return;
 
         Direction facing = getBlockState().getValue(ControllerBlock.FACING);
-        // 正面から見て左 = getClockWise(), 右 = getCounterClockWise()
+        // NSWE 水平4方向のみ許可（上下方向は不可）
+        if (!facing.getAxis().isHorizontal()) {
+            if (formed) {
+                handleStructureBroken();
+            } else {
+                statusText = "UNFORMED";
+            }
+            return;
+        }
+
+        // Controller の向き(N/S/W/E)に応じた固定ワールド位置
         Direction left = facing.getClockWise();
         Direction right = facing.getCounterClockWise();
 
@@ -169,8 +181,9 @@ public class ControllerBlockEntity extends BlockEntity {
         BlockPos posD = worldPosition.relative(left);
         BlockPos posF = worldPosition.relative(right);
 
-        boolean okA = level.getBlockEntity(posA) instanceof PartDriveBlockEntity;
-        boolean okB = level.getBlockEntity(posB) instanceof ItemTerminalBlockEntity;
+        // 構造ブロックの共有を一切禁止するため、他 Controller に所属済みのブロックは除外する
+        boolean okA = level.getBlockEntity(posA) instanceof PartDriveBlockEntity d && d.canBindTo(worldPosition);
+        boolean okB = level.getBlockEntity(posB) instanceof ItemTerminalBlockEntity it && it.canBindTo(worldPosition);
 
         BlockPos foundControl = null;
         BlockPos foundJobBus = null;
@@ -178,11 +191,11 @@ public class ControllerBlockEntity extends BlockEntity {
 
         for (BlockPos candidate : new BlockPos[]{posC, posD, posF}) {
             BlockEntity be = level.getBlockEntity(candidate);
-            if (be instanceof ControlTerminalBlockEntity && foundControl == null) {
+            if (be instanceof ControlTerminalBlockEntity ct && ct.canBindTo(worldPosition) && foundControl == null) {
                 foundControl = candidate;
-            } else if (be instanceof JobCardBusBlockEntity && foundJobBus == null) {
+            } else if (be instanceof JobCardBusBlockEntity jb && jb.canBindTo(worldPosition) && foundJobBus == null) {
                 foundJobBus = candidate;
-            } else if (be instanceof ExportBusBlockEntity && foundExport == null) {
+            } else if (be instanceof ExportBusBlockEntity eb && eb.canBindTo(worldPosition) && foundExport == null) {
                 foundExport = candidate;
             }
         }
@@ -199,6 +212,7 @@ public class ControllerBlockEntity extends BlockEntity {
         }
 
         boolean membershipChanged = !formed
+                || facing != formedFacing
                 || !posA.equals(drivePos)
                 || !posB.equals(itemTerminalPos)
                 || !foundControl.equals(controlTerminalPos)
@@ -206,12 +220,13 @@ public class ControllerBlockEntity extends BlockEntity {
                 || !foundExport.equals(exportBusPos);
 
         if (membershipChanged) {
-            // 構成ブロックの入れ替え・再形成を検知したら、稼働中なら途中停止してから再紐付けする
+            // 向き変更・構成ブロック入れ替え・再形成を検知したら、稼働中なら途中停止してから再紐付けする
             if (formed && isBusy()) {
                 stopSimulation("STRUCT CHANGED");
             }
             unbindAllMembers();
             formed = true;
+            formedFacing = facing;
             drivePos = posA;
             itemTerminalPos = posB;
             controlTerminalPos = foundControl;
@@ -241,6 +256,7 @@ public class ControllerBlockEntity extends BlockEntity {
         }
         unbindAllMembers();
         formed = false;
+        formedFacing = null;
         memberPositions.clear();
         drivePos = null;
         itemTerminalPos = null;
@@ -253,39 +269,44 @@ public class ControllerBlockEntity extends BlockEntity {
 
     private void bindAllMembers() {
         if (level == null) return;
-        if (drivePos != null && level.getBlockEntity(drivePos) instanceof PartDriveBlockEntity d) {
+        if (drivePos != null && level.getBlockEntity(drivePos) instanceof PartDriveBlockEntity d && d.canBindTo(worldPosition)) {
             d.bindController(worldPosition);
         }
-        if (itemTerminalPos != null && level.getBlockEntity(itemTerminalPos) instanceof ItemTerminalBlockEntity it) {
+        if (itemTerminalPos != null && level.getBlockEntity(itemTerminalPos) instanceof ItemTerminalBlockEntity it && it.canBindTo(worldPosition)) {
             it.bindController(worldPosition);
         }
-        if (controlTerminalPos != null && level.getBlockEntity(controlTerminalPos) instanceof ControlTerminalBlockEntity ct) {
+        if (controlTerminalPos != null && level.getBlockEntity(controlTerminalPos) instanceof ControlTerminalBlockEntity ct && ct.canBindTo(worldPosition)) {
             ct.bindController(worldPosition);
         }
-        if (jobCardBusPos != null && level.getBlockEntity(jobCardBusPos) instanceof JobCardBusBlockEntity jb) {
+        if (jobCardBusPos != null && level.getBlockEntity(jobCardBusPos) instanceof JobCardBusBlockEntity jb && jb.canBindTo(worldPosition)) {
             jb.bindController(worldPosition);
         }
-        if (exportBusPos != null && level.getBlockEntity(exportBusPos) instanceof ExportBusBlockEntity eb) {
+        if (exportBusPos != null && level.getBlockEntity(exportBusPos) instanceof ExportBusBlockEntity eb && eb.canBindTo(worldPosition)) {
             eb.bindController(worldPosition);
         }
     }
 
     private void unbindAllMembers() {
         if (level == null) return;
-        if (drivePos != null && level.getBlockEntity(drivePos) instanceof PartDriveBlockEntity d) {
+        if (drivePos != null && level.getBlockEntity(drivePos) instanceof PartDriveBlockEntity d
+                && worldPosition.equals(d.getControllerPos())) {
             d.setLocked(false);
             d.bindController(null);
         }
-        if (itemTerminalPos != null && level.getBlockEntity(itemTerminalPos) instanceof ItemTerminalBlockEntity it) {
+        if (itemTerminalPos != null && level.getBlockEntity(itemTerminalPos) instanceof ItemTerminalBlockEntity it
+                && worldPosition.equals(it.getControllerPos())) {
             it.bindController(null);
         }
-        if (controlTerminalPos != null && level.getBlockEntity(controlTerminalPos) instanceof ControlTerminalBlockEntity ct) {
+        if (controlTerminalPos != null && level.getBlockEntity(controlTerminalPos) instanceof ControlTerminalBlockEntity ct
+                && worldPosition.equals(ct.getControllerPos())) {
             ct.bindController(null);
         }
-        if (jobCardBusPos != null && level.getBlockEntity(jobCardBusPos) instanceof JobCardBusBlockEntity jb) {
+        if (jobCardBusPos != null && level.getBlockEntity(jobCardBusPos) instanceof JobCardBusBlockEntity jb
+                && worldPosition.equals(jb.getControllerPos())) {
             jb.bindController(null);
         }
-        if (exportBusPos != null && level.getBlockEntity(exportBusPos) instanceof ExportBusBlockEntity eb) {
+        if (exportBusPos != null && level.getBlockEntity(exportBusPos) instanceof ExportBusBlockEntity eb
+                && worldPosition.equals(eb.getControllerPos())) {
             eb.bindController(null);
         }
     }
@@ -345,7 +366,8 @@ public class ControllerBlockEntity extends BlockEntity {
         if (drive == null || bus == null) return;
 
         SimulationEngine.Specs specs = SimulationEngine.computeSpecs(drive.getAllParts());
-        long fePerTick = VceEnergy.calculateConsumption(specs.totalWatt());
+        long totalWatt = specs.totalWatt();
+        long fePerTick = VceEnergy.calculateConsumption(totalWatt);
         if (!VceEnergy.canAfford(energyStorage, fePerTick)) {
             statusText = "NO POWER";
             sync();
@@ -369,6 +391,7 @@ public class ControllerBlockEntity extends BlockEntity {
         lastCenterChunkZ = cZ;
         cachedStorageCap = specs.storageCap();
         cachedStorageIo = specs.storageIo();
+        cachedTotalWatt = totalWatt;
         currentFePerTick = fePerTick;
         storageOverflow = false;
         progressPercent = 0;
@@ -392,6 +415,7 @@ public class ControllerBlockEntity extends BlockEntity {
             returnActiveCardAsShredded();
             simState = SimState.ERROR;
             statusText = "UNSUPPORTED GEN";
+            cachedTotalWatt = 0L;
             currentFePerTick = 0L;
             updateDriveLock();
             sync();
@@ -430,6 +454,7 @@ public class ControllerBlockEntity extends BlockEntity {
 
         simState = SimState.STOPPED;
         progressPercent = 0;
+        cachedTotalWatt = 0L;
         currentFePerTick = 0L;
         statusText = reason != null && !reason.isEmpty() ? reason : "STOPPED";
         updateDriveLock();
@@ -507,6 +532,7 @@ public class ControllerBlockEntity extends BlockEntity {
                 be.totalPendingFluidsMb = 0L;
                 be.returnActiveCardAsShredded();
                 be.simState = SimState.STOPPED;
+                be.cachedTotalWatt = 0L;
                 be.currentFePerTick = 0L;
                 be.statusText = "STOPPED";
                 be.updateDriveLock();
@@ -516,6 +542,7 @@ public class ControllerBlockEntity extends BlockEntity {
             if (result.error() != null) {
                 be.returnActiveCardAsShredded();
                 be.simState = SimState.ERROR;
+                be.cachedTotalWatt = 0L;
                 be.currentFePerTick = 0L;
                 be.statusText = "SIM ERROR";
                 be.updateDriveLock();
@@ -547,11 +574,18 @@ public class ControllerBlockEntity extends BlockEntity {
             return;
         }
 
-        // 2. 稼働中の FE 消費
-        if (be.isBusy() && be.currentFePerTick > 0L && VCEConfig.isEnergyEnabled()) {
-            if (!VceEnergy.consume(be.energyStorage, be.currentFePerTick)) {
-                be.stopSimulation("NO POWER");
-                return;
+        // 2. 稼働中の FE 消費（Config の fePerWatt 比率を W/t で毎Tick適用）
+        if (be.isBusy()) {
+            long fePerTick = VceEnergy.calculateConsumption(be.cachedTotalWatt);
+            if (fePerTick != be.currentFePerTick) {
+                be.currentFePerTick = fePerTick;
+                changed = true;
+            }
+            if (fePerTick > 0L && VCEConfig.isEnergyEnabled()) {
+                if (!VceEnergy.consume(be.energyStorage, fePerTick)) {
+                    be.stopSimulation("NO POWER");
+                    return;
+                }
             }
         }
 
@@ -683,6 +717,7 @@ public class ControllerBlockEntity extends BlockEntity {
     private void finishWritingPhase(SimState endState, String text) {
         returnActiveCardAsShredded();
         simState = endState;
+        cachedTotalWatt = 0L;
         currentFePerTick = 0L;
         statusText = text;
         updateDriveLock();
@@ -844,6 +879,7 @@ public class ControllerBlockEntity extends BlockEntity {
         tag.putInt("SimSide", simSide);
         tag.putInt("Progress", progressPercent);
         tag.putLong("FePerTick", currentFePerTick);
+        tag.putLong("TotalWatt", cachedTotalWatt);
         tag.putBoolean("Overflow", storageOverflow);
         tag.putLong("StorageCap", cachedStorageCap);
         tag.putLong("StorageIo", cachedStorageIo);
@@ -929,6 +965,7 @@ public class ControllerBlockEntity extends BlockEntity {
         simSide = tag.getInt("SimSide");
         progressPercent = tag.getInt("Progress");
         currentFePerTick = tag.getLong("FePerTick");
+        cachedTotalWatt = tag.getLong("TotalWatt");
         storageOverflow = tag.getBoolean("Overflow");
         cachedStorageCap = tag.getLong("StorageCap");
         cachedStorageIo = tag.getLong("StorageIo");
