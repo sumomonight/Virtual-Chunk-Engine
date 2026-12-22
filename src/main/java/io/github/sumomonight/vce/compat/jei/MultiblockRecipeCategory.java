@@ -45,13 +45,13 @@ public class MultiblockRecipeCategory implements IRecipeCategory<MultiblockStruc
     public static final int HEIGHT = 104;
 
     private static final int VIEW_LEFT = 4;
-    private static final int VIEW_TOP = 24;
+    private static final int VIEW_TOP = 23;
     private static final int VIEW_RIGHT = WIDTH - 4;
-    private static final int VIEW_BOTTOM = HEIGHT - 4;
+    private static final int VIEW_BOTTOM = 91;
 
     private static final float DEFAULT_YAW = 30.0f;
     private static final float DEFAULT_PITCH = 22.0f;
-    private static final float BLOCK_SCALE = 21.0f;
+    private static final float BLOCK_SCALE = 19.0f;
 
     private final IDrawable background;
     private final IDrawable icon;
@@ -112,13 +112,9 @@ public class MultiblockRecipeCategory implements IRecipeCategory<MultiblockStruc
 
         updateRotation(mc, mouseX, mouseY);
 
-        // 上部テキスト（配置は各ペア内なら順不同であることを明記）
-        g.pose().pushPose();
-        g.pose().translate(WIDTH / 2.0f, 3.0f, 0.0f);
-        g.pose().scale(0.8f, 0.8f, 1.0f);
-        drawCenteredNoShadow(font, g, Component.translatable("jei.virtual_chunk_engine.multiblock.swap"), 0, 0, 0xFF373737);
-        drawCenteredNoShadow(font, g, Component.translatable("jei.virtual_chunk_engine.multiblock.note"), 0, 11, 0xFF555555);
-        g.pose().popPose();
+        // 上部テキスト（等倍 1.0f でクッキリ表示）
+        drawCenteredNoShadow(font, g, Component.translatable("jei.virtual_chunk_engine.multiblock.swap"), WIDTH / 2, 2, 0xFF373737);
+        drawCenteredNoShadow(font, g, Component.translatable("jei.virtual_chunk_engine.multiblock.note"), WIDTH / 2, 12, 0xFF555555);
 
         // JEI 標準の凹みパネル枠
         drawBevelBox(g, VIEW_LEFT, VIEW_TOP, VIEW_RIGHT, VIEW_BOTTOM, 0xFF8B8B8B);
@@ -126,13 +122,9 @@ public class MultiblockRecipeCategory implements IRecipeCategory<MultiblockStruc
         // 固定代表配置の 3D プレビュー（左ドラッグ自由回転 / 右クリックリセット）
         renderMultiblock3D(mc, g);
 
-        // 操作ヒント
-        g.pose().pushPose();
-        g.pose().translate(VIEW_LEFT + 3, VIEW_BOTTOM - 8, 300);
-        g.pose().scale(0.65f, 0.65f, 1.0f);
-        g.drawString(font, Component.translatable("jei.virtual_chunk_engine.multiblock.drag"),
-                0, 0, 0xFF404040, false);
-        g.pose().popPose();
+        // 下部操作ヒント（等倍 1.0f でクッキリ表示）
+        drawCenteredNoShadow(font, g, Component.translatable("jei.virtual_chunk_engine.multiblock.drag"),
+                WIDTH / 2, 95, 0xFF404040);
     }
 
     private static void drawBevelBox(GuiGraphics g, int x0, int y0, int x1, int y1, int innerFill) {

@@ -9,9 +9,9 @@
 
   "jei.virtual_chunk_engine.multiblock.title": "VCE Multiblock",
   "jei.virtual_chunk_engine.multiblock.front": "3D Preview (3x2x1, NSWE)",
-  "jei.virtual_chunk_engine.multiblock.drag": "Drag: Rotate | R-Click: Reset",
-  "jei.virtual_chunk_engine.multiblock.swap": "Top: Drive | T | T  /  Bot: B | Ctrl | B",
-  "jei.virtual_chunk_engine.multiblock.note": "T(Item/Ctrl) & B(Job/Exp): any order",
+  "jei.virtual_chunk_engine.multiblock.drag": "Drag:Rotate / R-Click:Reset",
+  "jei.virtual_chunk_engine.multiblock.swap": "Drive|T|T  /  B|Ctrl|B",
+  "jei.virtual_chunk_engine.multiblock.note": "T:Item/Ctrl B:Job/Exp",
 
   "jei.virtual_chunk_engine.info.controller.1": "Core block of the 3x2x1 Virtual Chunk Engine multiblock. Faces N/S/W/E horizontally.",
   "jei.virtual_chunk_engine.info.controller.2": "Centralizes all simulation logic, BigInteger storage, and FE buffer (up to Long.MAX_VALUE FE).",
