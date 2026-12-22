@@ -34,7 +34,8 @@ import org.joml.Matrix4f;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * JEI 標準デザインに統一した JobCard Printer 専用の説明タブ。
+ * JEI 標準デザインに統一した JobCard Printer 専用の情報タブ。
+ * IN/OUT スロットは置かず、3D プレビュー＋簡潔なテキスト説明のみで構成する。
  */
 public class PrinterRecipeCategory implements IRecipeCategory<PrinterRecipe> {
 
@@ -42,24 +43,19 @@ public class PrinterRecipeCategory implements IRecipeCategory<PrinterRecipe> {
             RecipeType.create(VCEMain.MOD_ID, "printer_info", PrinterRecipe.class);
 
     public static final int WIDTH = 154;
-    public static final int HEIGHT = 122;
+    public static final int HEIGHT = 114;
 
     private static final int VIEW_LEFT = 4;
     private static final int VIEW_TOP = 2;
     private static final int VIEW_RIGHT = WIDTH - 4;
-    private static final int VIEW_BOTTOM = 68;
-
-    private static final int IN_SLOT_X = 36;
-    private static final int OUT_SLOT_X = 102;
-    private static final int SLOT_Y = 101;
+    private static final int VIEW_BOTTOM = 70;
 
     private static final float DEFAULT_YAW = 34.0f;
     private static final float DEFAULT_PITCH = 22.0f;
-    private static final float BLOCK_SCALE = 18.0f;
+    private static final float BLOCK_SCALE = 19.0f;
 
     private final IDrawable background;
     private final IDrawable icon;
-    private final IDrawable slotDrawable;
 
     private float yaw = DEFAULT_YAW;
     private float pitch = DEFAULT_PITCH;
@@ -71,7 +67,6 @@ public class PrinterRecipeCategory implements IRecipeCategory<PrinterRecipe> {
     public PrinterRecipeCategory(IGuiHelper guiHelper) {
         this.background = guiHelper.createBlankDrawable(WIDTH, HEIGHT);
         this.icon = guiHelper.createDrawableIngredient(VanillaTypes.ITEM_STACK, new ItemStack(ModBlocks.PRINTER.get()));
-        this.slotDrawable = guiHelper.getSlotDrawable();
     }
 
     @Override
@@ -106,11 +101,9 @@ public class PrinterRecipeCategory implements IRecipeCategory<PrinterRecipe> {
 
     @Override
     public void setRecipe(IRecipeLayoutBuilder builder, PrinterRecipe recipe, IFocusGroup focuses) {
-        builder.addSlot(RecipeIngredientRole.INPUT, IN_SLOT_X, SLOT_Y)
-                .setBackground(slotDrawable, -1, -1)
+        builder.addInvisibleIngredients(RecipeIngredientRole.INPUT)
                 .addItemStack(recipe.inputCard());
-        builder.addSlot(RecipeIngredientRole.OUTPUT, OUT_SLOT_X, SLOT_Y)
-                .setBackground(slotDrawable, -1, -1)
+        builder.addInvisibleIngredients(RecipeIngredientRole.OUTPUT)
                 .addItemStack(recipe.outputCard());
     }
 
@@ -125,7 +118,7 @@ public class PrinterRecipeCategory implements IRecipeCategory<PrinterRecipe> {
         // JEI 標準の凹みパネル枠
         drawBevelBox(g, VIEW_LEFT, VIEW_TOP, VIEW_RIGHT, VIEW_BOTTOM, 0xFF8B8B8B);
 
-        // 3D プレビュー（青＝前面IN / Printer / 橙＝背面OUT）
+        // 3D プレビュー（青＝前面搬入 / Printer / 橙＝背面搬出）
         renderPrinter3D(mc, g);
 
         // 操作ヒント
@@ -136,26 +129,13 @@ public class PrinterRecipeCategory implements IRecipeCategory<PrinterRecipe> {
                 0, 0, 0xFF404040, false);
         g.pose().popPose();
 
-        // 説明文（JEI 標準ダークグレー文字）
+        // 情報テキストのみ（IN/OUT スロットなし）
         g.pose().pushPose();
-        g.pose().translate(WIDTH / 2.0f, 72.0f, 0.0f);
-        g.pose().scale(0.76f, 0.76f, 1.0f);
+        g.pose().translate(WIDTH / 2.0f, 75.0f, 0.0f);
+        g.pose().scale(0.78f, 0.78f, 1.0f);
         drawCenteredNoShadow(font, g, Component.translatable("jei.virtual_chunk_engine.printer.desc1"), 0, 0, 0xFF373737);
-        drawCenteredNoShadow(font, g, Component.translatable("jei.virtual_chunk_engine.printer.desc2"), 0, 11, 0xFF555555);
-        g.pose().popPose();
-
-        // 入出力矢印・ラベル
-        drawCenteredNoShadow(font, g, Component.literal("→"), WIDTH / 2, SLOT_Y + 4, 0xFF373737);
-        g.pose().pushPose();
-        g.pose().translate(IN_SLOT_X + 8, SLOT_Y - 7, 0);
-        g.pose().scale(0.68f, 0.68f, 1.0f);
-        drawCenteredNoShadow(font, g, Component.literal("FRONT (IN)"), 0, 0, 0xFF373737);
-        g.pose().popPose();
-
-        g.pose().pushPose();
-        g.pose().translate(OUT_SLOT_X + 8, SLOT_Y - 7, 0);
-        g.pose().scale(0.68f, 0.68f, 1.0f);
-        drawCenteredNoShadow(font, g, Component.literal("BACK (OUT)"), 0, 0, 0xFF373737);
+        drawCenteredNoShadow(font, g, Component.translatable("jei.virtual_chunk_engine.printer.desc2"), 0, 12, 0xFF444444);
+        drawCenteredNoShadow(font, g, Component.translatable("jei.virtual_chunk_engine.printer.desc3"), 0, 24, 0xFF555555);
         g.pose().popPose();
     }
 

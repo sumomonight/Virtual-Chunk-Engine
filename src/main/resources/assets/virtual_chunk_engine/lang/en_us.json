@@ -10,8 +10,8 @@
   "jei.virtual_chunk_engine.multiblock.title": "VCE Multiblock",
   "jei.virtual_chunk_engine.multiblock.front": "3D Preview (3x2x1, NSWE)",
   "jei.virtual_chunk_engine.multiblock.drag": "Drag: Rotate | R-Click: Reset",
-  "jei.virtual_chunk_engine.multiblock.swap": "Top: Drive / T / T | Bot: B / Ctrl / B",
-  "jei.virtual_chunk_engine.multiblock.note": "T: Item/Ctrl, B: Job/Exp (any order)",
+  "jei.virtual_chunk_engine.multiblock.swap": "Top: Drive | T | T  /  Bot: B | Ctrl | B",
+  "jei.virtual_chunk_engine.multiblock.note": "T(Item/Ctrl) & B(Job/Exp): any order",
 
   "jei.virtual_chunk_engine.printer.title": "JobCard Printer",
   "jei.virtual_chunk_engine.printer.header": "Printer I/O (Front IN / Back OUT)",

@@ -34,7 +34,7 @@ import org.lwjgl.glfw.GLFW;
 
 /**
  * JEI 標準デザインに統一した 3D 自由回転マルチブロックカテゴリ。
- * 下部のスロットバーは置かず、左の Catalyst 欄と addInvisibleIngredients で検索性を維持する。
+ * 固定の代表配置を 3D 表示し、上部にペア順不同ルールをテキストで案内する。
  */
 public class MultiblockRecipeCategory implements IRecipeCategory<MultiblockStructureRecipe> {
 
@@ -45,9 +45,9 @@ public class MultiblockRecipeCategory implements IRecipeCategory<MultiblockStruc
     public static final int HEIGHT = 114;
 
     private static final int VIEW_LEFT = 4;
-    private static final int VIEW_TOP = 2;
+    private static final int VIEW_TOP = 24;
     private static final int VIEW_RIGHT = WIDTH - 4;
-    private static final int VIEW_BOTTOM = 86;
+    private static final int VIEW_BOTTOM = 104;
 
     private static final float DEFAULT_YAW = 30.0f;
     private static final float DEFAULT_PITCH = 22.0f;
@@ -56,7 +56,6 @@ public class MultiblockRecipeCategory implements IRecipeCategory<MultiblockStruc
     private final IDrawable background;
     private final IDrawable icon;
 
-    // 自由回転状態（自動回転なし）
     private float yaw = DEFAULT_YAW;
     private float pitch = DEFAULT_PITCH;
     private boolean wasDragging = false;
@@ -101,7 +100,6 @@ public class MultiblockRecipeCategory implements IRecipeCategory<MultiblockStruc
 
     @Override
     public void setRecipe(IRecipeLayoutBuilder builder, MultiblockStructureRecipe recipe, IFocusGroup focuses) {
-        // 下部のスロットバーをなくしつつ、全6ブロックからのレシピ検索(R/U)を維持
         builder.addInvisibleIngredients(RecipeIngredientRole.INPUT)
                 .addItemStacks(recipe.requiredBlocks());
     }
@@ -114,34 +112,26 @@ public class MultiblockRecipeCategory implements IRecipeCategory<MultiblockStruc
 
         updateRotation(mc, mouseX, mouseY);
 
-        // JEI 標準の凹みパネル枠（背景は JEI 本体のライトグレーをそのまま活かす）
+        // 上部テキスト（配置は各ペア内なら順不同であることを明記）
+        g.pose().pushPose();
+        g.pose().translate(WIDTH / 2.0f, 3.0f, 0.0f);
+        g.pose().scale(0.8f, 0.8f, 1.0f);
+        drawCenteredNoShadow(font, g, Component.translatable("jei.virtual_chunk_engine.multiblock.swap"), 0, 0, 0xFF373737);
+        drawCenteredNoShadow(font, g, Component.translatable("jei.virtual_chunk_engine.multiblock.note"), 0, 11, 0xFF555555);
+        g.pose().popPose();
+
+        // JEI 標準の凹みパネル枠
         drawBevelBox(g, VIEW_LEFT, VIEW_TOP, VIEW_RIGHT, VIEW_BOTTOM, 0xFF8B8B8B);
 
-        // 3D マルチブロック描画（3.0秒ごとに Terminal ペア & Bus ペアを同時交互切替）
-        boolean swapped = ((System.currentTimeMillis() / 3000L) & 1L) == 1L;
-        renderMultiblock3D(mc, g, swapped);
+        // 固定代表配置の 3D プレビュー（左ドラッグ自由回転 / 右クリックリセット）
+        renderMultiblock3D(mc, g);
 
-        // ビュー内の控えめな操作ヒント & パターン番号
+        // 操作ヒント
         g.pose().pushPose();
         g.pose().translate(VIEW_LEFT + 3, VIEW_BOTTOM - 8, 300);
         g.pose().scale(0.65f, 0.65f, 1.0f);
         g.drawString(font, Component.translatable("jei.virtual_chunk_engine.multiblock.drag"),
                 0, 0, 0xFF404040, false);
-        g.pose().popPose();
-
-        String cycleTag = swapped ? "2/2" : "1/2";
-        g.pose().pushPose();
-        g.pose().translate(VIEW_RIGHT - 3, VIEW_TOP + 3, 300);
-        g.pose().scale(0.7f, 0.7f, 1.0f);
-        g.drawString(font, cycleTag, -font.width(cycleTag), 0, 0xFF404040, false);
-        g.pose().popPose();
-
-        // 下部ルール説明（JEI 標準のダークグレー文字）
-        g.pose().pushPose();
-        g.pose().translate(WIDTH / 2.0f, 91.0f, 0.0f);
-        g.pose().scale(0.82f, 0.82f, 1.0f);
-        drawCenteredNoShadow(font, g, Component.translatable("jei.virtual_chunk_engine.multiblock.swap"), 0, 0, 0xFF373737);
-        drawCenteredNoShadow(font, g, Component.translatable("jei.virtual_chunk_engine.multiblock.note"), 0, 12, 0xFF555555);
         g.pose().popPose();
     }
 
@@ -180,7 +170,7 @@ public class MultiblockRecipeCategory implements IRecipeCategory<MultiblockStruc
         lastMouseY = mouseY;
     }
 
-    private void renderMultiblock3D(Minecraft mc, GuiGraphics g, boolean swapped) {
+    private void renderMultiblock3D(Minecraft mc, GuiGraphics g) {
         BlockState drive = ModBlocks.PART_DRIVE.get().defaultBlockState();
         BlockState itemTerm = ModBlocks.ITEM_TERMINAL.get().defaultBlockState();
         BlockState ctrlTerm = ModBlocks.CONTROL_TERMINAL.get().defaultBlockState();
@@ -189,18 +179,11 @@ public class MultiblockRecipeCategory implements IRecipeCategory<MultiblockStruc
         BlockState controller = ModBlocks.CONTROLLER.get().defaultBlockState()
                 .setValue(ControllerBlock.FACING, Direction.SOUTH);
 
-        BlockState slotB = swapped ? ctrlTerm : itemTerm;
-        BlockState slotC = swapped ? itemTerm : ctrlTerm;
-        BlockState slotD = swapped ? exportBus : jobBus;
-        BlockState slotF = swapped ? jobBus : exportBus;
-
-        // 先に背景描画をフラッシュしてシザーなしで確実に描画する
         g.flush();
 
         BlockRenderDispatcher dispatcher = mc.getBlockRenderer();
         MultiBufferSource.BufferSource buffers = g.bufferSource();
 
-        // モデルビュー行列に JEI のオフセット(g.pose())を含めて 3D 描画
         PoseStack modelView = RenderSystem.getModelViewStack();
         modelView.pushPose();
         Matrix4f guiMat = new Matrix4f(g.pose().last().pose());
@@ -220,15 +203,15 @@ public class MultiblockRecipeCategory implements IRecipeCategory<MultiblockStruc
         Lighting.setupFor3DItems();
 
         PoseStack local = new PoseStack();
-        // 上段: Drive | Terminal | Terminal
+        // 上段: Drive | ItemTerminal | ControlTerminal
         renderBlock(dispatcher, buffers, local, drive, -1, 1, 0);
-        renderBlock(dispatcher, buffers, local, slotB, 0, 1, 0);
-        renderBlock(dispatcher, buffers, local, slotC, 1, 1, 0);
+        renderBlock(dispatcher, buffers, local, itemTerm, 0, 1, 0);
+        renderBlock(dispatcher, buffers, local, ctrlTerm, 1, 1, 0);
 
-        // 下段: Bus | Controller | Bus
-        renderBlock(dispatcher, buffers, local, slotD, -1, 0, 0);
+        // 下段: JobCardBus | Controller | ExportBus
+        renderBlock(dispatcher, buffers, local, jobBus, -1, 0, 0);
         renderBlock(dispatcher, buffers, local, controller, 0, 0, 0);
-        renderBlock(dispatcher, buffers, local, slotF, 1, 0, 0);
+        renderBlock(dispatcher, buffers, local, exportBus, 1, 0, 0);
 
         buffers.endBatch();
 
