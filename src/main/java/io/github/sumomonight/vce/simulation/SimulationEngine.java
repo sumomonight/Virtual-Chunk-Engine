@@ -39,6 +39,9 @@ import net.minecraftforge.registries.ForgeRegistries;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
@@ -90,10 +93,10 @@ public final class SimulationEngine {
     public record Specs(
             int cpuCores, int cpuThreads, double maxCpuGhz, double cpuPower,
             int gpuVram, int gpuCores, int maxGpuMhz, double gpuPower,
-            int ram, long storageCap, long storageIo,
+            int ram, BigInteger storageCap, long storageIo,
             long cpuWatt, long gpuWatt, long ramWatt, long storageWatt, long totalWatt
     ) {
-        public static final Specs EMPTY = new Specs(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+        public static final Specs EMPTY = new Specs(0, 0, 0, 0, 0, 0, 0, 0, 0, BigInteger.ZERO, 0, 0, 0, 0, 0, 0);
     }
 
     public record Plan(int tileSize, int threads, int wanted, int threadCap, long budgetMb, long bytesPerTile) {}
@@ -171,7 +174,8 @@ public final class SimulationEngine {
         int ram = 0;
         long ramWatt = 0;
 
-        long storageCap = 0, storageIo = 0;
+        BigInteger storageCap = BigInteger.ZERO;
+        long storageIo = 0;
         long storageWatt = 0;
 
         for (ItemStack stack : stacks) {
@@ -195,7 +199,7 @@ public final class SimulationEngine {
                 ram = safeAddInt(ram, safeMulInt(r.getRam(), n));
                 ramWatt = safeAddLong(ramWatt, safeMulLong(r.getWatt(), n));
             } else if (item instanceof StoragePartItem s) {
-                storageCap = safeAddLong(storageCap, safeMulLong(s.getCapacity(), n));
+                storageCap = storageCap.add(s.getCapacity().multiply(BigInteger.valueOf(n)));
                 storageIo = safeAddLong(storageIo, safeMulLong(s.getIoSpeed(), n));
                 storageWatt = safeAddLong(storageWatt, safeMulLong(s.getWatt(), n));
             }
@@ -575,5 +579,21 @@ public final class SimulationEngine {
         if (a <= 0 || b <= 0) return 0L;
         if (a > Long.MAX_VALUE / b) return Long.MAX_VALUE;
         return a * b;
+    }
+
+    private static final String[] BIG_UNITS = {"", "K", "M", "G", "T", "P", "E", "Z", "Y"};
+    private static final BigDecimal KIB = BigDecimal.valueOf(1024);
+
+    /** BigInteger を 1024 進の短縮表記（例: 3.1E, 24.4E）へ変換する */
+    public static String formatBigCompact(BigInteger value) {
+        if (value == null || value.signum() <= 0) return "0";
+        BigDecimal v = new BigDecimal(value);
+        int idx = 0;
+        while (v.compareTo(KIB) >= 0 && idx < BIG_UNITS.length - 1) {
+            v = v.divide(KIB, 4, RoundingMode.HALF_UP);
+            idx++;
+        }
+        if (idx == 0) return value.toString();
+        return v.setScale(1, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString() + BIG_UNITS[idx];
     }
 }

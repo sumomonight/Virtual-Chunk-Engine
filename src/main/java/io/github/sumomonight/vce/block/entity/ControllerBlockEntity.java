@@ -38,6 +38,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
+import java.math.BigInteger;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -117,7 +118,7 @@ public class ControllerBlockEntity extends BlockEntity {
     private long previewFePerTick = 0L;
     private long cachedTotalWatt = 0L;
     private boolean storageOverflow = false;
-    private long cachedStorageCap = 0L;
+    private BigInteger cachedStorageCap = BigInteger.ZERO;
     private long cachedStorageIo = 0L;
 
     // --- 非同期シミュレーション管理（多重起動・古い結果混入防止） ---
@@ -171,7 +172,7 @@ public class ControllerBlockEntity extends BlockEntity {
         if (drive == null) {
             previewSide = 1;
             previewFePerTick = 0L;
-            cachedStorageCap = 0L;
+            cachedStorageCap = BigInteger.ZERO;
             cachedStorageIo = 0L;
             return;
         }
@@ -656,10 +657,10 @@ public class ControllerBlockEntity extends BlockEntity {
         }
 
         long ioBudget = Math.max(0L, cachedStorageIo);
-        long cap = Math.max(0L, cachedStorageCap);
-        long currentUnits = totalStoredUnits();
+        BigInteger cap = cachedStorageCap.signum() > 0 ? cachedStorageCap : BigInteger.ZERO;
+        BigInteger currentUnits = BigInteger.valueOf(totalStoredUnits());
 
-        if (cap <= 0L || currentUnits >= cap) {
+        if (cap.signum() <= 0 || currentUnits.compareTo(cap) >= 0) {
             storageOverflow = true;
             pendingBlocks.clear();
             pendingFluidsMb.clear();
@@ -680,8 +681,10 @@ public class ControllerBlockEntity extends BlockEntity {
             return true;
         }
 
-        long remainingCap = cap - currentUnits;
-        long budget = Math.min(ioBudget, remainingCap);
+        BigInteger remainingCap = cap.subtract(currentUnits);
+        long budget = remainingCap.compareTo(BigInteger.valueOf(ioBudget)) >= 0
+                ? ioBudget
+                : remainingCap.longValue();
 
         // ブロックを転送
         Iterator<Map.Entry<Block, Long>> blockIt = pendingBlocks.entrySet().iterator();
@@ -728,7 +731,7 @@ public class ControllerBlockEntity extends BlockEntity {
             finishWritingPhase(SimState.DONE, "DONE (" + lastElapsedMs + "ms)");
             return true;
         }
-        if (totalStoredUnits() >= cap) {
+        if (BigInteger.valueOf(totalStoredUnits()).compareTo(cap) >= 0) {
             storageOverflow = true;
             pendingBlocks.clear();
             pendingFluidsMb.clear();
@@ -834,7 +837,7 @@ public class ControllerBlockEntity extends BlockEntity {
     public long getCurrentFePerTick() { return currentFePerTick; }
     public long getPreviewFePerTick() { return previewFePerTick; }
     public boolean isStorageOverflow() { return storageOverflow; }
-    public long getCachedStorageCap() { return cachedStorageCap; }
+    public BigInteger getCachedStorageCap() { return cachedStorageCap; }
     public long getTotalStoredBlocks() { return totalStoredBlocks; }
     public long getTotalStoredFluidsMb() { return totalStoredFluidsMb; }
     public long getTotalPendingBlocks() { return totalPendingBlocks; }
@@ -915,7 +918,7 @@ public class ControllerBlockEntity extends BlockEntity {
         tag.putLong("PreviewFePerTick", previewFePerTick);
         tag.putLong("TotalWatt", cachedTotalWatt);
         tag.putBoolean("Overflow", storageOverflow);
-        tag.putLong("StorageCap", cachedStorageCap);
+        tag.putString("StorageCap", cachedStorageCap.toString());
         tag.putLong("StorageIo", cachedStorageIo);
         tag.putLong("TotalStoredBlocks", totalStoredBlocks);
         tag.putLong("TotalStoredFluidsMb", totalStoredFluidsMb);
@@ -1003,7 +1006,15 @@ public class ControllerBlockEntity extends BlockEntity {
         previewFePerTick = tag.getLong("PreviewFePerTick");
         cachedTotalWatt = tag.getLong("TotalWatt");
         storageOverflow = tag.getBoolean("Overflow");
-        cachedStorageCap = tag.getLong("StorageCap");
+        if (tag.contains("StorageCap", Tag.TAG_STRING)) {
+            try {
+                cachedStorageCap = new BigInteger(tag.getString("StorageCap"));
+            } catch (NumberFormatException e) {
+                cachedStorageCap = BigInteger.ZERO;
+            }
+        } else {
+            cachedStorageCap = BigInteger.valueOf(Math.max(0L, tag.getLong("StorageCap")));
+        }
         cachedStorageIo = tag.getLong("StorageIo");
         totalStoredBlocks = tag.getLong("TotalStoredBlocks");
         totalStoredFluidsMb = tag.getLong("TotalStoredFluidsMb");

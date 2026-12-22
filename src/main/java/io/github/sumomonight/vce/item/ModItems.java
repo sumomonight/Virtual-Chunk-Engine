@@ -7,6 +7,7 @@ import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -46,10 +47,13 @@ public class ModItems {
             RAM_PARTS.add(ITEMS.register("ram_t" + t,
                     () -> new RamPartItem(new Item.Properties(), ramGb, ramWatt)));
 
-            // --- Storage (Capacity / I/O Speed / W) ---
-            final long capacity    = 100_000L * (1L << (t - 1));
-            final long ioSpeed     = 100L * (1L << (t - 1));
-            final int storageWatt  = 5 * (1 << Math.min(t - 1, 10));
+            // --- Storage (Capacity: BigInteger EB級 / I/O Speed / W) ---
+            // 1 GB = 1024^3 換算で T16 1枚 = 3.1 EB (BigInteger 管理で 2^63-1 超えにも対応)
+            final BigInteger capacity = BigInteger.valueOf(100_000L)
+                    .multiply(BigInteger.valueOf(1L << (t - 1)))
+                    .multiply(BigInteger.valueOf(1024L * 1024L * 1024L));
+            final long ioSpeed        = 100L * (1L << (t - 1));
+            final int storageWatt     = 5 * (1 << Math.min(t - 1, 10));
             STORAGE_PARTS.add(ITEMS.register("storage_t" + t,
                     () -> new StoragePartItem(new Item.Properties(), capacity, ioSpeed, storageWatt)));
         }

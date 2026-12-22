@@ -4,6 +4,7 @@ import io.github.sumomonight.vce.block.entity.TestSimulatorBlockEntity;
 import io.github.sumomonight.vce.menu.TestSimulatorMenu;
 import io.github.sumomonight.vce.network.ModMessages;
 import io.github.sumomonight.vce.network.SetSimConfigPacket;
+import io.github.sumomonight.vce.simulation.SimulationEngine;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -239,7 +240,7 @@ public class TestSimulatorScreen extends AbstractContainerScreen<TestSimulatorMe
         g.pose().pushPose();
         g.pose().translate(tx, 33, 0);
         g.pose().scale(0.8f, 0.8f, 1.0f);
-        g.drawString(this.font, "Stored: " + formatCompact(be.getTotalStored()) + " / " + formatCompact(specs.storageCap()), 0, 0, 0xDDDDDD, false);
+        g.drawString(this.font, "Stored: " + formatCompact(be.getTotalStored()) + " / " + SimulationEngine.formatBigCompact(specs.storageCap()), 0, 0, 0xDDDDDD, false);
         g.drawString(this.font, "IO: " + formatCompact(specs.storageIo()) + "/t  Fluid: " + formatCompact(be.getTotalFluidsStored()), 0, 10, 0xAADDFF, false);
         g.drawString(this.font, "Seed: " + be.getLastUsedSeed() + "  C(" + be.getLastCenterChunkX() + "," + be.getLastCenterChunkZ() + ")", 0, 20, 0xFFE699, false);
         g.pose().popPose();

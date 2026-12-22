@@ -2,6 +2,7 @@ package io.github.sumomonight.vce.client.screen;
 
 import io.github.sumomonight.vce.block.entity.ControllerBlockEntity;
 import io.github.sumomonight.vce.menu.ItemTerminalMenu;
+import io.github.sumomonight.vce.simulation.SimulationEngine;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
@@ -97,7 +98,7 @@ public class ItemTerminalScreen extends AbstractContainerScreen<ItemTerminalMenu
         g.drawString(this.font, "Items: " + formatCompact(ctrl.getTotalStoredBlocks())
                 + " | Fluids: " + formatCompact(ctrl.getTotalStoredFluidsMb()) + "mB", 12, 18, 0xFFCCCCCC, false);
         g.drawString(this.font, "Cap: " + formatCompact(ctrl.totalStoredUnits())
-                + " / " + formatCompact(ctrl.getCachedStorageCap()), 12, 29, 0xFFAAAAAA, false);
+                + " / " + SimulationEngine.formatBigCompact(ctrl.getCachedStorageCap()), 12, 29, 0xFFAAAAAA, false);
 
         List<Entry> entries = collectEntries(ctrl);
         int start = scrollRow * COLS;

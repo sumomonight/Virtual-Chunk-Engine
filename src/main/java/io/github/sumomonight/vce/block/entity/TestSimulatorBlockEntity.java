@@ -26,6 +26,7 @@ import net.minecraftforge.registries.ForgeRegistries;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -335,15 +336,18 @@ public class TestSimulatorBlockEntity extends BlockEntity implements MenuProvide
         if (be.totalPending > 0 || be.pendingFluids > 0) {
             Specs specs = be.calculateSpecs();
             long ioBudget = Math.max(0, specs.storageIo());
-            long cap = specs.storageCap();
+            BigInteger cap = specs.storageCap();
+            BigInteger used = BigInteger.valueOf(be.totalStored).add(BigInteger.valueOf(be.totalFluidsStored));
 
-            if (cap <= 0 || (be.totalStored + be.totalFluidsStored) >= cap) {
+            if (cap.signum() <= 0 || used.compareTo(cap) >= 0) {
                 be.storageOverflow = true;
                 be.statusText = "STORAGE FULL";
                 changed = true;
             } else if (ioBudget > 0) {
-                long remainingCap = cap - (be.totalStored + be.totalFluidsStored);
-                long budget = Math.min(ioBudget, remainingCap);
+                BigInteger remainingCap = cap.subtract(used);
+                long budget = remainingCap.compareTo(BigInteger.valueOf(ioBudget)) >= 0
+                        ? ioBudget
+                        : remainingCap.longValue();
 
                 // ブロックを I/O 枠の分だけ転送
                 var it = be.pendingBuffer.entrySet().iterator();
@@ -370,7 +374,7 @@ public class TestSimulatorBlockEntity extends BlockEntity implements MenuProvide
 
                 if (be.totalPending == 0 && be.pendingFluids == 0) {
                     be.statusText = "DONE (" + be.lastElapsedMs + "ms)";
-                } else if (be.totalStored + be.totalFluidsStored >= cap) {
+                } else if (BigInteger.valueOf(be.totalStored).add(BigInteger.valueOf(be.totalFluidsStored)).compareTo(cap) >= 0) {
                     be.storageOverflow = true;
                     be.statusText = "STORAGE FULL";
                 }
@@ -486,7 +490,7 @@ public class TestSimulatorBlockEntity extends BlockEntity implements MenuProvide
     public record Specs(
             int cpuCores, int cpuThreads, double maxCpuGhz, double cpuPower,
             int gpuVram, int gpuCores, int maxGpuMhz, double gpuPower,
-            int ram, long storageCap, long storageIo,
+            int ram, BigInteger storageCap, long storageIo,
             long cpuWatt, long gpuWatt, long ramWatt, long storageWatt, long totalWatt
     ) {}
 }
