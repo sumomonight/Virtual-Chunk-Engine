@@ -1,1 +1,1 @@
-{ "parent": "virtual_chunk_engine:block/printer" }
+{ "parent": "virtual_chunk_engine:block/vce_printer" }

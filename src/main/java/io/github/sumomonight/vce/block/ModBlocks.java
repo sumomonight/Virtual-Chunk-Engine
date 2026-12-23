@@ -43,7 +43,7 @@ public class ModBlocks {
             () -> new ExportBusBlock(machineProps()));
 
     public static final RegistryObject<Block> PRINTER = registerBlock("printer",
-            () -> new PrinterBlock(machineProps()));
+            () -> new PrinterBlock(machineProps().noOcclusion()));
 
     private static BlockBehaviour.Properties machineProps() {
         return BlockBehaviour.Properties.of()
