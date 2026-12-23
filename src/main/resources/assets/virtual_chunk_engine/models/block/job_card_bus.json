@@ -1,4 +1,6 @@
 {
   "parent": "minecraft:block/cube_all",
-  "textures": { "all": "minecraft:block/gold_block" }
+  "textures": {
+    "all": "virtual_chunk_engine:block/job_card_bus"
+  }
 }

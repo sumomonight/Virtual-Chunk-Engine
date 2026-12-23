@@ -1,4 +1,12 @@
 {
-  "parent": "minecraft:block/cube_all",
-  "textures": { "all": "minecraft:block/netherite_block" }
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "virtual_chunk_engine:block/controller_side",
+    "north": "virtual_chunk_engine:block/controller_front",
+    "south": "virtual_chunk_engine:block/controller_side",
+    "east": "virtual_chunk_engine:block/controller_side",
+    "west": "virtual_chunk_engine:block/controller_side",
+    "up": "virtual_chunk_engine:block/controller_side",
+    "down": "virtual_chunk_engine:block/controller_bottom"
+  }
 }

@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "virtual_chunk_engine:item/shredded_job_card"
+  }
+}
