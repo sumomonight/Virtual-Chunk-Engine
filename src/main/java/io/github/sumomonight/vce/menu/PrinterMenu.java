@@ -1,6 +1,8 @@
 package io.github.sumomonight.vce.menu;
 
 import io.github.sumomonight.vce.block.entity.PrinterBlockEntity;
+import io.github.sumomonight.vce.item.JobCardBaseItem;
+import io.github.sumomonight.vce.item.JobCardItem;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -16,7 +18,7 @@ public class PrinterMenu extends AbstractContainerMenu {
     public static final int BTN_TOGGLE_ENABLED = 0;
 
     public final PrinterBlockEntity blockEntity;
-    private static final int TOTAL_PRINTER_SLOTS = PrinterBlockEntity.TOTAL_SLOTS; // 5
+    private static final int TOTAL_PRINTER_SLOTS = PrinterBlockEntity.TOTAL_SLOTS; // 6
 
     public PrinterMenu(int id, Inventory inv, FriendlyByteBuf extraData) {
         this(id, inv, inv.player.level().getBlockEntity(extraData.readBlockPos()));
@@ -27,13 +29,13 @@ public class PrinterMenu extends AbstractContainerMenu {
         this.blockEntity = (PrinterBlockEntity) entity;
 
         // 入力 1 スロット
-        addSlot(new SlotItemHandler(blockEntity.getInventory(), PrinterBlockEntity.INPUT_SLOT, 148, 35));
+        addSlot(new SlotItemHandler(blockEntity.getInventory(), PrinterBlockEntity.INPUT_SLOT, 148, 28));
 
         // 出力 4 スロット (2x2) — プレイヤーからは取り出し専用
         for (int row = 0; row < 2; row++) {
             for (int col = 0; col < 2; col++) {
                 int slotIdx = PrinterBlockEntity.OUTPUT_START + row * 2 + col;
-                addSlot(new SlotItemHandler(blockEntity.getInventory(), slotIdx, 188 + col * 18, 26 + row * 18) {
+                addSlot(new SlotItemHandler(blockEntity.getInventory(), slotIdx, 188 + col * 18, 22 + row * 18) {
                     @Override
                     public boolean mayPlace(@NotNull ItemStack stack) {
                         return false;
@@ -41,6 +43,24 @@ public class PrinterMenu extends AbstractContainerMenu {
                 });
             }
         }
+
+        // 参照カード 1 スロット（JobCard / Shredded JobCard）
+        addSlot(new SlotItemHandler(blockEntity.getInventory(), PrinterBlockEntity.REF_SLOT, 148, 60) {
+            @Override
+            public boolean mayPlace(@NotNull ItemStack stack) {
+                return stack.getItem() instanceof JobCardBaseItem;
+            }
+
+            @Override
+            public int getMaxStackSize() {
+                return 1;
+            }
+
+            @Override
+            public int getMaxStackSize(@NotNull ItemStack stack) {
+                return 1;
+            }
+        });
 
         // プレイヤーインベントリ
         for (int row = 0; row < 3; row++) {
@@ -77,7 +97,15 @@ public class PrinterMenu extends AbstractContainerMenu {
                 return ItemStack.EMPTY;
             }
         } else {
-            if (!moveItemStackTo(stack, 0, 1, false)) {
+            if (stack.getItem() instanceof JobCardItem) {
+                if (!moveItemStackTo(stack, PrinterBlockEntity.INPUT_SLOT, PrinterBlockEntity.INPUT_SLOT + 1, false)) {
+                    return ItemStack.EMPTY;
+                }
+            } else if (stack.getItem() instanceof JobCardBaseItem) {
+                if (!moveItemStackTo(stack, PrinterBlockEntity.REF_SLOT, PrinterBlockEntity.REF_SLOT + 1, false)) {
+                    return ItemStack.EMPTY;
+                }
+            } else {
                 return ItemStack.EMPTY;
             }
         }

@@ -42,7 +42,8 @@ public class PrinterBlockEntity extends BlockEntity implements MenuProvider {
     public static final int INPUT_SLOT = 0;
     public static final int OUTPUT_START = 1;
     public static final int OUTPUT_SLOTS = 4;
-    public static final int TOTAL_SLOTS = 1 + OUTPUT_SLOTS;
+    public static final int REF_SLOT = 5;
+    public static final int TOTAL_SLOTS = 1 + OUTPUT_SLOTS + 1;
 
     private boolean enabled = true;
     private boolean useSeed = false;
@@ -56,13 +57,28 @@ public class PrinterBlockEntity extends BlockEntity implements MenuProvider {
     private final ItemStackHandler inventory = new ItemStackHandler(TOTAL_SLOTS) {
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
+            if (slot == REF_SLOT) {
+                return stack.getItem() instanceof JobCardBaseItem;
+            }
             return stack.getItem() instanceof JobCardItem;
         }
 
         @Override
+        public int getSlotLimit(int slot) {
+            return slot == REF_SLOT ? 1 : 64;
+        }
+
+        @Override
         protected void onContentsChanged(int slot) {
-            if (!processing && slot == INPUT_SLOT && enabled && level != null && !level.isClientSide) {
-                processInputImmediate();
+            if (!processing && level != null && !level.isClientSide) {
+                if (slot == REF_SLOT && hasReferenceCard()) {
+                    syncFromReferenceCard();
+                    if (enabled) {
+                        processInputImmediate();
+                    }
+                } else if (slot == INPUT_SLOT && enabled) {
+                    processInputImmediate();
+                }
             }
             sync();
         }
@@ -179,12 +195,43 @@ public class PrinterBlockEntity extends BlockEntity implements MenuProvider {
         sync();
     }
 
+    public boolean hasReferenceCard() {
+        ItemStack ref = inventory.getStackInSlot(REF_SLOT);
+        return !ref.isEmpty() && ref.getItem() instanceof JobCardBaseItem;
+    }
+
+    /** 参照スロットにカードが入っている場合、その値で Printer 設定を上書きする */
+    public boolean syncFromReferenceCard() {
+        ItemStack ref = inventory.getStackInSlot(REF_SLOT);
+        if (ref.isEmpty() || !(ref.getItem() instanceof JobCardBaseItem)) return false;
+
+        boolean newUseSeed = JobCardBaseItem.hasSeed(ref);
+        long newSeed = newUseSeed ? JobCardBaseItem.getSeed(ref) : 0L;
+        boolean newUseCenter = JobCardBaseItem.hasCenter(ref);
+        int newCenterX = newUseCenter ? JobCardBaseItem.getCenterX(ref) : 0;
+        int newCenterZ = newUseCenter ? JobCardBaseItem.getCenterZ(ref) : 0;
+
+        boolean changed = (useSeed != newUseSeed || seed != newSeed
+                || useCenter != newUseCenter || centerX != newCenterX || centerZ != newCenterZ);
+        this.useSeed = newUseSeed;
+        this.seed = newSeed;
+        this.useCenter = newUseCenter;
+        this.centerX = newCenterX;
+        this.centerZ = newCenterZ;
+        return changed;
+    }
+
     public void setConfig(boolean useSeed, long seed, boolean useCenter, int centerX, int centerZ) {
-        this.useSeed = useSeed;
-        this.seed = seed;
-        this.useCenter = useCenter;
-        this.centerX = centerX;
-        this.centerZ = centerZ;
+        if (hasReferenceCard()) {
+            // 参照カードが入っている間は、入力値を書き換えてもカード側の値に戻す
+            syncFromReferenceCard();
+        } else {
+            this.useSeed = useSeed;
+            this.seed = seed;
+            this.useCenter = useCenter;
+            this.centerX = centerX;
+            this.centerZ = centerZ;
+        }
         if (this.enabled && level != null && !level.isClientSide) {
             processInputImmediate();
         }
@@ -433,6 +480,17 @@ public class PrinterBlockEntity extends BlockEntity implements MenuProvider {
         super.load(tag);
         if (tag.contains("Inventory")) {
             inventory.deserializeNBT(tag.getCompound("Inventory"));
+            // 既存ワールドの旧サイズ (5スロット) からの安全な移行
+            if (inventory.getSlots() != TOTAL_SLOTS) {
+                ItemStack[] saved = new ItemStack[Math.min(inventory.getSlots(), TOTAL_SLOTS)];
+                for (int i = 0; i < saved.length; i++) {
+                    saved[i] = inventory.getStackInSlot(i).copy();
+                }
+                inventory.setSize(TOTAL_SLOTS);
+                for (int i = 0; i < saved.length; i++) {
+                    inventory.setStackInSlot(i, saved[i]);
+                }
+            }
         }
         enabled = !tag.contains("Enabled") || tag.getBoolean("Enabled");
         useSeed = tag.getBoolean("UseSeed");
@@ -440,5 +498,8 @@ public class PrinterBlockEntity extends BlockEntity implements MenuProvider {
         useCenter = tag.getBoolean("UseCenter");
         centerX = tag.getInt("CenterX");
         centerZ = tag.getInt("CenterZ");
+        if (hasReferenceCard()) {
+            syncFromReferenceCard();
+        }
     }
 }
