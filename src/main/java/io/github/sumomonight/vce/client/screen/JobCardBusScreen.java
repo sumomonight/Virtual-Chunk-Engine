@@ -38,8 +38,8 @@ public class JobCardBusScreen extends AbstractContainerScreen<JobCardBusMenu> {
 
     @Override
     protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
-        g.drawString(this.font, "JobCard Bus", 8, 5, 0xFFE0E0E0, false);
-        g.drawString(this.font, "IN (JobCard)", 19, 13, 0xFF88CCFF, false);
+        g.drawString(this.font, "Job-Card Bus", 8, 5, 0xFFE0E0E0, false);
+        g.drawString(this.font, "IN (Job-Card)", 19, 13, 0xFF88CCFF, false);
         g.drawString(this.font, "OUT (Shredded)", 19, 63, 0xFFFFBB77, false);
         g.drawString(this.font, this.playerInventoryTitle, 10, 109, 0xFFB0B0B0, false);
     }

@@ -21,7 +21,7 @@ public class JobCardWriteScreen extends Screen {
     private String errorMessage = "";
 
     public JobCardWriteScreen(InteractionHand hand) {
-        super(Component.literal("Job Card Writer"));
+        super(Component.literal("Job-Card Writer"));
         this.hand = hand;
     }
 

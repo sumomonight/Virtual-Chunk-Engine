@@ -225,7 +225,7 @@ public class PrinterScreen extends AbstractContainerScreen<PrinterMenu> {
 
     @Override
     protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
-        g.drawString(this.font, "JobCard Printer", 8, 6, 0xFFE0E0E0, false);
+        g.drawString(this.font, "Job-Card Printer", 8, 6, 0xFFE0E0E0, false);
         g.drawString(this.font, "Seed (long / text)", 12, 20, 0xFFCCCCCC, false);
         g.drawString(this.font, "Center Chunk (X / Z)", 12, 50, 0xFFCCCCCC, false);
         g.drawString(this.font, "IN", 151, 17, 0xFF88CCFF, false);
@@ -264,7 +264,7 @@ public class PrinterScreen extends AbstractContainerScreen<PrinterMenu> {
         renderTooltip(g, mouseX, mouseY);
         Slot hovered = this.hoveredSlot;
         if (hovered != null && hovered.index == PrinterBlockEntity.REF_SLOT && !hovered.hasItem()) {
-            g.renderTooltip(this.font, Component.literal("Ref Card (JobCard / Shredded)"), mouseX, mouseY);
+            g.renderTooltip(this.font, Component.literal("Ref Card (Job-Card / Shredded)"), mouseX, mouseY);
         }
     }
 }
