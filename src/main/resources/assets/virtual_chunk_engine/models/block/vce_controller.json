@@ -1,12 +1,12 @@
 {
   "parent": "minecraft:block/cube",
   "textures": {
-    "particle": "virtual_chunk_engine:block/controller_side",
+    "particle": "virtual_chunk_engine:block/controller_bottom",
     "north": "virtual_chunk_engine:block/controller_front",
-    "south": "virtual_chunk_engine:block/controller_side",
-    "east": "virtual_chunk_engine:block/controller_side",
-    "west": "virtual_chunk_engine:block/controller_side",
-    "up": "virtual_chunk_engine:block/controller_side",
+    "south": "virtual_chunk_engine:block/controller_side_back_top",
+    "east": "virtual_chunk_engine:block/controller_side_back_top",
+    "west": "virtual_chunk_engine:block/controller_side_back_top",
+    "up": "virtual_chunk_engine:block/controller_side_back_top",
     "down": "virtual_chunk_engine:block/controller_bottom"
   }
 }
