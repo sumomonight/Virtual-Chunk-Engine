@@ -37,5 +37,21 @@
   "jei.virtual_chunk_engine.info.job_card.1": "Stores a target seed and center chunk coordinates (empty fields are randomized at runtime).",
   "jei.virtual_chunk_engine.info.job_card.2": "Right-click to edit, or automate stamping using the JobCard Printer.",
 
-  "jei.virtual_chunk_engine.info.shredded_job_card.1": "Returned after a job finishes or stops. Retains the exact seed and coordinates used (including random values)."
+  "jei.virtual_chunk_engine.info.shredded_job_card.1": "Returned after a job finishes or stops. Retains the exact seed and coordinates used (including random values).",
+
+  "jei.virtual_chunk_engine.info.cpu.1": "CPU Part (T1-T16). Install up to 8 in a Part Drive (mixed tiers supported).",
+  "jei.virtual_chunk_engine.info.cpu.2": "Total compute (Threads x GHz) scales the parallel thread count used during simulation.",
+  "jei.virtual_chunk_engine.info.cpu.3": "Higher tiers increase power draw (TDP W/t * config fePerWatt).",
+
+  "jei.virtual_chunk_engine.info.gpu.1": "GPU Part (T1-T16). Install up to 8 in a Part Drive (mixed tiers supported).",
+  "jei.virtual_chunk_engine.info.gpu.2": "Total VRAM determines the simulation area size: floor(sqrt(VRAM_MB / 16)) chunks per side (1x1 to 128x128).",
+  "jei.virtual_chunk_engine.info.gpu.3": "Higher tiers increase power draw (TDP W/t * config fePerWatt).",
+
+  "jei.virtual_chunk_engine.info.ram.1": "RAM Part (T1-T16). Install up to 8 in a Part Drive (mixed tiers supported).",
+  "jei.virtual_chunk_engine.info.ram.2": "Total capacity scales the memory budget used for tile sizing and parallel execution.",
+  "jei.virtual_chunk_engine.info.ram.3": "Higher tiers increase power draw (W/t * config fePerWatt).",
+
+  "jei.virtual_chunk_engine.info.storage.1": "Storage Part (T1-T16). Install up to 8 in a Part Drive (mixed tiers supported).",
+  "jei.virtual_chunk_engine.info.storage.2": "Total capacity sets the BigInteger item/fluid limit; total I/O speed sets how fast results are written to storage.",
+  "jei.virtual_chunk_engine.info.storage.3": "Requires enough capacity and I/O to avoid STORAGE FULL / NO STORAGE IO stops. Draws W/t * config fePerWatt."
 }

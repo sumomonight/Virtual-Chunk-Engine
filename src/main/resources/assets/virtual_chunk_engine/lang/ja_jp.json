@@ -37,5 +37,21 @@
   "jei.virtual_chunk_engine.info.job_card.1": "シミュレーションのシード値と中央チャンク座標を保存します（未設定項目はランダム）。",
   "jei.virtual_chunk_engine.info.job_card.2": "右クリックで直接編集するか、Printer で自動印字できます。",
 
-  "jei.virtual_chunk_engine.info.shredded_job_card.1": "完了または途中停止時に返却されます。ランダム実行時は実際に使用した値を保持します。"
+  "jei.virtual_chunk_engine.info.shredded_job_card.1": "完了または途中停止時に返却されます。ランダム実行時は実際に使用した値を保持します。",
+
+  "jei.virtual_chunk_engine.info.cpu.1": "CPU パーツ（T1〜T16）。パーツドライブに最大8枚まで装着できます（異ティア混在可）。",
+  "jei.virtual_chunk_engine.info.cpu.2": "合計性能（スレッド数 × GHz）に応じて、シミュレーション時の並列スレッド数が決まります。",
+  "jei.virtual_chunk_engine.info.cpu.3": "高ティアほど消費電力（TDP W/t × Config 比率の FE）が増加します。",
+
+  "jei.virtual_chunk_engine.info.gpu.1": "GPU パーツ（T1〜T16）。パーツドライブに最大8枚まで装着できます（異ティア混在可）。",
+  "jei.virtual_chunk_engine.info.gpu.2": "合計 VRAM 容量から生成範囲（1辺チャンク数 = floor(sqrt(VRAM_MB / 16))、1×1〜128×128）が決まります。",
+  "jei.virtual_chunk_engine.info.gpu.3": "高ティアほど消費電力（TDP W/t × Config 比率の FE）が増加します。",
+
+  "jei.virtual_chunk_engine.info.ram.1": "RAM パーツ（T1〜T16）。パーツドライブに最大8枚まで装着できます（異ティア混在可）。",
+  "jei.virtual_chunk_engine.info.ram.2": "合計容量に応じて、シミュレーションのタイル分割と並列実行に使うメモリ予算が決まります。",
+  "jei.virtual_chunk_engine.info.ram.3": "高ティアほど消費電力（W/t × Config 比率の FE）が増加します。",
+
+  "jei.virtual_chunk_engine.info.storage.1": "ストレージパーツ（T1〜T16）。パーツドライブに最大8枚まで装着できます（異ティア混在可）。",
+  "jei.virtual_chunk_engine.info.storage.2": "合計容量が保持上限（BigInteger）、合計 I/O 速度が結果の書き込み速度を決めます。",
+  "jei.virtual_chunk_engine.info.storage.3": "容量不足や I/O 0 では STORAGE FULL / NO STORAGE IO で停止します。消費電力は W/t × Config 比率の FE。"
 }

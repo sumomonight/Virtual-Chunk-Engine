@@ -11,7 +11,9 @@ import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.registries.RegistryObject;
 
 import java.util.List;
 
@@ -105,6 +107,43 @@ public class VceJeiPlugin implements IModPlugin {
                 VanillaTypes.ITEM_STACK,
                 Component.translatable("jei.virtual_chunk_engine.info.shredded_job_card.1")
         );
+
+        // 3. パーツ種別ごとの Information ページ（T1〜T16 をまとめて紐づけ）
+        registration.addIngredientInfo(
+                toItemStacks(ModItems.CPU_PARTS),
+                VanillaTypes.ITEM_STACK,
+                Component.translatable("jei.virtual_chunk_engine.info.cpu.1"),
+                Component.translatable("jei.virtual_chunk_engine.info.cpu.2"),
+                Component.translatable("jei.virtual_chunk_engine.info.cpu.3")
+        );
+
+        registration.addIngredientInfo(
+                toItemStacks(ModItems.GPU_PARTS),
+                VanillaTypes.ITEM_STACK,
+                Component.translatable("jei.virtual_chunk_engine.info.gpu.1"),
+                Component.translatable("jei.virtual_chunk_engine.info.gpu.2"),
+                Component.translatable("jei.virtual_chunk_engine.info.gpu.3")
+        );
+
+        registration.addIngredientInfo(
+                toItemStacks(ModItems.RAM_PARTS),
+                VanillaTypes.ITEM_STACK,
+                Component.translatable("jei.virtual_chunk_engine.info.ram.1"),
+                Component.translatable("jei.virtual_chunk_engine.info.ram.2"),
+                Component.translatable("jei.virtual_chunk_engine.info.ram.3")
+        );
+
+        registration.addIngredientInfo(
+                toItemStacks(ModItems.STORAGE_PARTS),
+                VanillaTypes.ITEM_STACK,
+                Component.translatable("jei.virtual_chunk_engine.info.storage.1"),
+                Component.translatable("jei.virtual_chunk_engine.info.storage.2"),
+                Component.translatable("jei.virtual_chunk_engine.info.storage.3")
+        );
+    }
+
+    private static List<ItemStack> toItemStacks(List<RegistryObject<Item>> items) {
+        return items.stream().map(holder -> new ItemStack(holder.get())).toList();
     }
 
     @Override
