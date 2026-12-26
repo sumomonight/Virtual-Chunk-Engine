@@ -21,8 +21,7 @@ public class ModBlocks {
     public static final RegistryObject<Block> TEST_SIMULATOR = registerBlock("test_simulator",
             () -> new TestSimulatorBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL)
-                    .strength(2.0f)
-                    .requiresCorrectToolForDrops()));
+                    .strength(2.0f)));
 
     public static final RegistryObject<Block> CONTROLLER = registerBlock("vce_controller",
             () -> new ControllerBlock(machineProps()));
@@ -48,8 +47,7 @@ public class ModBlocks {
     private static BlockBehaviour.Properties machineProps() {
         return BlockBehaviour.Properties.of()
                 .mapColor(MapColor.METAL)
-                .strength(3.0f)
-                .requiresCorrectToolForDrops();
+                .strength(3.0f);
     }
 
     private static <T extends Block> RegistryObject<T> registerBlock(String name, Supplier<T> block) {

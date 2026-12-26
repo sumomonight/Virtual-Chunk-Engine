@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "virtual_chunk_engine:job_card_bus"
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "virtual_chunk_engine:blocks/job_card_bus"
+}
