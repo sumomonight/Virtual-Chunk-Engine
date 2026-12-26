@@ -3,6 +3,7 @@ package io.github.sumomonight.vce.block.entity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -30,7 +31,7 @@ import java.util.Map;
  * 取り出し専用で、アイテムは最大 Integer.MAX_VALUE、液体は 1000mB 区切り（最大 2,147,483,000 mB）で搬出する。
  * 隣接する外部コンテナ（IItemHandler / IFluidHandler）への自動押し出しにも対応（右クリックで ON/OFF 可）。
  */
-public class ExportBusBlockEntity extends BlockEntity {
+public class ExportBusBlockEntity extends BlockEntity implements VceTickable {
 
     private static final BigInteger INT_MAX_BIG = BigInteger.valueOf(Integer.MAX_VALUE);
     private static final BigInteger MAX_FLUID_SOURCES_BIG = BigInteger.valueOf(ControllerBlockEntity.MAX_EXPORT_FLUID_SOURCES);
@@ -190,6 +191,11 @@ public class ExportBusBlockEntity extends BlockEntity {
         }
     }
 
+    @Override
+    public void vceServerTick(ServerLevel serverLevel) {
+        tick(serverLevel, worldPosition, getBlockState(), this);
+    }
+
     public static void tick(Level level, BlockPos pos, BlockState state, ExportBusBlockEntity be) {
         if (level.isClientSide) return;
         // BlockEntity加速系mod（TIAB / ProjectE / Torcherino 等）対策: 1 gameTick に 1 回のみ実行
@@ -271,6 +277,25 @@ public class ExportBusBlockEntity extends BlockEntity {
         super.onLoad();
         itemCap = LazyOptional.of(() -> exportItemHandler);
         fluidCap = LazyOptional.of(() -> exportFluidHandler);
+        if (level instanceof ServerLevel serverLevel) {
+            VceTickManager.register(serverLevel, this);
+        }
+    }
+
+    @Override
+    public void onChunkUnloaded() {
+        if (level instanceof ServerLevel serverLevel) {
+            VceTickManager.unregister(serverLevel, this);
+        }
+        super.onChunkUnloaded();
+    }
+
+    @Override
+    public void setRemoved() {
+        if (level instanceof ServerLevel serverLevel) {
+            VceTickManager.unregister(serverLevel, this);
+        }
+        super.setRemoved();
     }
 
     @Override

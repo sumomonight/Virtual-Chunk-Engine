@@ -65,7 +65,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * {D, F} には JobCardBus / ExportBus を各1つ（順不同）で配置可能。
  * すべての計算・制御・ストレージ・エネルギー（Long.MAX_VALUE FE）をこのクラスに集約する。
  */
-public class ControllerBlockEntity extends BlockEntity {
+public class ControllerBlockEntity extends BlockEntity implements VceTickable {
 
     private static final Logger LOGGER = LogUtils.getLogger();
 
@@ -550,6 +550,11 @@ public class ControllerBlockEntity extends BlockEntity {
 
     // --- 毎Tick ---
 
+    @Override
+    public void vceServerTick(ServerLevel serverLevel) {
+        tick(serverLevel, worldPosition, getBlockState(), this);
+    }
+
     public static void tick(Level level, BlockPos pos, BlockState state, ControllerBlockEntity be) {
         if (level.isClientSide) return;
         // BlockEntity加速系mod（TIAB / ProjectE / Torcherino 等）対策: 1 gameTick に 1 回のみ実行
@@ -879,6 +884,17 @@ public class ControllerBlockEntity extends BlockEntity {
     public void onLoad() {
         super.onLoad();
         energyCap = LazyOptional.of(() -> energyWrapper);
+        if (level instanceof ServerLevel serverLevel) {
+            VceTickManager.register(serverLevel, this);
+        }
+    }
+
+    @Override
+    public void onChunkUnloaded() {
+        if (level instanceof ServerLevel serverLevel) {
+            VceTickManager.unregister(serverLevel, this);
+        }
+        super.onChunkUnloaded();
     }
 
     @Override
@@ -889,6 +905,9 @@ public class ControllerBlockEntity extends BlockEntity {
 
     @Override
     public void setRemoved() {
+        if (level instanceof ServerLevel serverLevel) {
+            VceTickManager.unregister(serverLevel, this);
+        }
         if (level != null && !level.isClientSide && formed) {
             handleStructureBroken();
         }

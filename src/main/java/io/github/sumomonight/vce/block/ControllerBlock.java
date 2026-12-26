@@ -69,7 +69,8 @@ public class ControllerBlock extends BaseEntityBlock {
     @Nullable
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        return createTickerHelper(type, ModBlockEntities.CONTROLLER.get(), ControllerBlockEntity::tick);
+        // 加速系 mod から ticker を参照・多重実行させないため null を返す（VceTickManager 経由で1tick1回実行）
+        return null;
     }
 
     @Override

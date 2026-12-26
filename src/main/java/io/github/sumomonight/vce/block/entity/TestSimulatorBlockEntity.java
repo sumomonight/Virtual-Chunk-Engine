@@ -35,7 +35,7 @@ import java.util.Random;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicLong;
 
-public class TestSimulatorBlockEntity extends BlockEntity implements MenuProvider {
+public class TestSimulatorBlockEntity extends BlockEntity implements MenuProvider, VceTickable {
 
     /** 常時満タンを維持するテスト用FEストレージ */
     private static final long ENERGY_CAPACITY = Long.MAX_VALUE;
@@ -283,6 +283,35 @@ public class TestSimulatorBlockEntity extends BlockEntity implements MenuProvide
         storageOverflow = false;
         statusText = "SIM 0% " + side + "x" + side;
         sync();
+    }
+
+    @Override
+    public void vceServerTick(ServerLevel serverLevel) {
+        tick(serverLevel, worldPosition, getBlockState(), this);
+    }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        if (level instanceof ServerLevel serverLevel) {
+            VceTickManager.register(serverLevel, this);
+        }
+    }
+
+    @Override
+    public void onChunkUnloaded() {
+        if (level instanceof ServerLevel serverLevel) {
+            VceTickManager.unregister(serverLevel, this);
+        }
+        super.onChunkUnloaded();
+    }
+
+    @Override
+    public void setRemoved() {
+        if (level instanceof ServerLevel serverLevel) {
+            VceTickManager.unregister(serverLevel, this);
+        }
+        super.setRemoved();
     }
 
     // --- 毎Tick：進捗反映 & 結果回収 & Storage の I/O 速度で流し込み ---

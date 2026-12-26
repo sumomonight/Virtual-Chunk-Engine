@@ -11,6 +11,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Containers;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
@@ -37,7 +38,7 @@ import org.jetbrains.annotations.Nullable;
  *   <li>有効時は入ってきた JobCard に設定済みのシード・座標を即座に書き込み、高速で搬出する。</li>
  * </ul>
  */
-public class PrinterBlockEntity extends BlockEntity implements MenuProvider {
+public class PrinterBlockEntity extends BlockEntity implements MenuProvider, VceTickable {
 
     public static final int INPUT_SLOT = 0;
     public static final int OUTPUT_START = 1;
@@ -305,6 +306,11 @@ public class PrinterBlockEntity extends BlockEntity implements MenuProvider {
         }
     }
 
+    @Override
+    public void vceServerTick(ServerLevel serverLevel) {
+        tick(serverLevel, worldPosition, getBlockState(), this);
+    }
+
     public static void tick(Level level, BlockPos pos, BlockState state, PrinterBlockEntity be) {
         if (level.isClientSide) return;
         // BlockEntity加速系mod（TIAB / ProjectE / Torcherino 等）対策: 1 gameTick に 1 回のみ実行
@@ -415,6 +421,25 @@ public class PrinterBlockEntity extends BlockEntity implements MenuProvider {
         super.onLoad();
         frontCap = LazyOptional.of(() -> frontInputHandler);
         backCap = LazyOptional.of(() -> backOutputHandler);
+        if (level instanceof ServerLevel serverLevel) {
+            VceTickManager.register(serverLevel, this);
+        }
+    }
+
+    @Override
+    public void onChunkUnloaded() {
+        if (level instanceof ServerLevel serverLevel) {
+            VceTickManager.unregister(serverLevel, this);
+        }
+        super.onChunkUnloaded();
+    }
+
+    @Override
+    public void setRemoved() {
+        if (level instanceof ServerLevel serverLevel) {
+            VceTickManager.unregister(serverLevel, this);
+        }
+        super.setRemoved();
     }
 
     @Override
