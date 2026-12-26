@@ -71,6 +71,7 @@ public class TestSimulatorBlockEntity extends BlockEntity implements MenuProvide
     @Nullable
     private volatile SimulationEngine.RunningSimulation runningSim = null;
     private int lastShownPercent = -1;
+    private transient long lastTickGameTime = Long.MIN_VALUE;
 
     // Storage 仮想バッファ & I/O 転送用（BigInteger 管理）
     private final Map<Block, BigInteger> pendingBuffer = new HashMap<>(); // 解析済み・Storage書き込み待ち
@@ -287,6 +288,10 @@ public class TestSimulatorBlockEntity extends BlockEntity implements MenuProvide
     // --- 毎Tick：進捗反映 & 結果回収 & Storage の I/O 速度で流し込み ---
     public static void tick(Level level, BlockPos pos, BlockState state, TestSimulatorBlockEntity be) {
         if (level.isClientSide) return;
+        // BlockEntity加速系mod（TIAB / ProjectE / Torcherino 等）対策: 1 gameTick に 1 回のみ実行
+        long gameTime = level.getGameTime();
+        if (be.lastTickGameTime == gameTime) return;
+        be.lastTickGameTime = gameTime;
 
         be.restoreInfiniteEnergy();
         boolean changed = false;

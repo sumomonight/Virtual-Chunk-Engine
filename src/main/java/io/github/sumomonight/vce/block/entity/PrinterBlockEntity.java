@@ -53,6 +53,7 @@ public class PrinterBlockEntity extends BlockEntity implements MenuProvider {
     private int centerZ = 0;
 
     private boolean processing = false;
+    private transient long lastTickGameTime = Long.MIN_VALUE;
 
     private final ItemStackHandler inventory = new ItemStackHandler(TOTAL_SLOTS) {
         @Override
@@ -305,7 +306,12 @@ public class PrinterBlockEntity extends BlockEntity implements MenuProvider {
     }
 
     public static void tick(Level level, BlockPos pos, BlockState state, PrinterBlockEntity be) {
-        if (level.isClientSide || !be.enabled) return;
+        if (level.isClientSide) return;
+        // BlockEntity加速系mod（TIAB / ProjectE / Torcherino 等）対策: 1 gameTick に 1 回のみ実行
+        long gameTime = level.getGameTime();
+        if (be.lastTickGameTime == gameTime) return;
+        be.lastTickGameTime = gameTime;
+        if (!be.enabled) return;
 
         Direction facing = state.getValue(PrinterBlock.FACING);
         Direction front = facing;

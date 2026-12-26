@@ -1,0 +1,13 @@
+{
+  "replace": false,
+  "values": [
+    "virtual_chunk_engine:vce_controller",
+    "virtual_chunk_engine:part_drive",
+    "virtual_chunk_engine:item_terminal",
+    "virtual_chunk_engine:control_terminal",
+    "virtual_chunk_engine:job_card_bus",
+    "virtual_chunk_engine:export_bus",
+    "virtual_chunk_engine:printer",
+    "virtual_chunk_engine:test_simulator"
+  ]
+}

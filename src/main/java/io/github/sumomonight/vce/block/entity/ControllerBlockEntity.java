@@ -150,6 +150,9 @@ public class ControllerBlockEntity extends BlockEntity {
     private transient boolean fluidListDirty = true;
     private transient boolean clientCanStart = false;
     private transient boolean lastSyncedCanStart = false;
+    private transient long lastTickGameTime = Long.MIN_VALUE;
+    private transient long lastSyncGameTime = Long.MIN_VALUE;
+    private transient boolean syncPending = false;
 
     public ControllerBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.CONTROLLER.get(), pos, state);
@@ -549,11 +552,15 @@ public class ControllerBlockEntity extends BlockEntity {
 
     public static void tick(Level level, BlockPos pos, BlockState state, ControllerBlockEntity be) {
         if (level.isClientSide) return;
+        // BlockEntity加速系mod（TIAB / ProjectE / Torcherino 等）対策: 1 gameTick に 1 回のみ実行
+        long gameTime = level.getGameTime();
+        if (be.lastTickGameTime == gameTime) return;
+        be.lastTickGameTime = gameTime;
 
         be.revalidateStructure();
         be.flushPendingShredded();
 
-        boolean changed = false;
+        boolean changed = be.syncPending;
 
         // 1. 結果回収
         SimulationEngine.SimResult result;
@@ -802,7 +809,7 @@ public class ControllerBlockEntity extends BlockEntity {
             }
             totalStoredBlocks = totalStoredBlocks.subtract(BigInteger.valueOf(extract)).max(BigInteger.ZERO);
             blockListDirty = true;
-            sync();
+            requestThrottledSync();
         }
         return new ItemStack(item, extract);
     }
@@ -828,7 +835,7 @@ public class ControllerBlockEntity extends BlockEntity {
             }
             totalStoredFluids = totalStoredFluids.subtract(BigInteger.valueOf(extractSources)).max(BigInteger.ZERO);
             fluidListDirty = true;
-            sync();
+            requestThrottledSync();
         }
         return new FluidStack(fluid, extractSources * MB_PER_SOURCE);
     }
@@ -902,9 +909,22 @@ public class ControllerBlockEntity extends BlockEntity {
         setChanged();
     }
 
+    private void requestThrottledSync() {
+        setChanged();
+        if (level != null && !level.isClientSide) {
+            if (lastSyncGameTime != level.getGameTime()) {
+                sync();
+            } else {
+                syncPending = true;
+            }
+        }
+    }
+
     private void sync() {
         setChanged();
         if (level != null && !level.isClientSide) {
+            lastSyncGameTime = level.getGameTime();
+            syncPending = false;
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
         }
     }

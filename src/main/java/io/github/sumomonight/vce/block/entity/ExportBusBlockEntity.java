@@ -38,6 +38,7 @@ public class ExportBusBlockEntity extends BlockEntity {
     @Nullable
     private BlockPos controllerPos;
     private boolean autoPush = true;
+    private transient long lastTickGameTime = Long.MIN_VALUE;
 
     private final IItemHandler exportItemHandler = new IItemHandler() {
         @Override
@@ -190,7 +191,12 @@ public class ExportBusBlockEntity extends BlockEntity {
     }
 
     public static void tick(Level level, BlockPos pos, BlockState state, ExportBusBlockEntity be) {
-        if (level.isClientSide || !be.autoPush) return;
+        if (level.isClientSide) return;
+        // BlockEntity加速系mod（TIAB / ProjectE / Torcherino 等）対策: 1 gameTick に 1 回のみ実行
+        long gameTime = level.getGameTime();
+        if (be.lastTickGameTime == gameTime) return;
+        be.lastTickGameTime = gameTime;
+        if (!be.autoPush) return;
         ControllerBlockEntity ctrl = be.getController();
         if (ctrl == null) return;
         if (!ctrl.hasStoredOutput()) return;
